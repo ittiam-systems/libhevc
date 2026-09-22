@@ -91,9 +91,6 @@ void ihevcd_fmt_conv_420sp_to_420p_ssse3(UWORD8 *pu1_y_src,
         UWORD8 *temp = pu1_u_dst;
         pu1_u_dst = pu1_v_dst;
         pu1_v_dst = temp;
-
-        pu1_u_src = (UWORD8 *)pu1_uv_src + 1;
-        pu1_v_src = (UWORD8 *)pu1_uv_src;
     }
 
     {
