@@ -118,13 +118,101 @@ typedef void ihevcd_hbd_fmt_conv_444sp_to_420p_ft(UWORD16 *pu2_y_src,
                                                   WORD32 is_u_first,
                                                   WORD32 disable_luma_copy);
 
+typedef void ihevcd_fmt_conv_luma_copy_ft(UWORD8 *pu1_y_src,
+                                          UWORD8 *pu1_y_dst,
+                                          WORD32 wd,
+                                          WORD32 ht,
+                                          WORD32 src_y_strd,
+                                          WORD32 dst_y_strd);
+
+typedef void ihevcd_fmt_conv_400_to_420p_ft(UWORD8 *pu1_y_src,
+                                            UWORD8 *pu1_y_dst,
+                                            UWORD8 *pu1_u_dst,
+                                            UWORD8 *pu1_v_dst,
+                                            WORD32 wd,
+                                            WORD32 ht,
+                                            WORD32 src_y_strd,
+                                            WORD32 dst_y_strd,
+                                            WORD32 dst_uv_strd);
+
+typedef void ihevcd_fmt_conv_400_to_420sp_ft(UWORD8 *pu1_y_src,
+                                             UWORD8 *pu1_y_dst,
+                                             UWORD8 *pu1_uv_dst,
+                                             WORD32 wd,
+                                             WORD32 ht,
+                                             WORD32 src_y_strd,
+                                             WORD32 dst_y_strd,
+                                             WORD32 dst_uv_strd);
+
+typedef void ihevcd_hbd_fmt_conv_420sp_to_420sp_ft(UWORD16 *pu2_y_src,
+                                                   UWORD16 *pu2_uv_src,
+                                                   UWORD16 *pu2_y_dst,
+                                                   UWORD16 *pu2_uv_dst,
+                                                   WORD32 wd,
+                                                   WORD32 ht,
+                                                   WORD32 src_y_strd,
+                                                   WORD32 src_uv_strd,
+                                                   WORD32 dst_y_strd,
+                                                   WORD32 dst_uv_strd);
+
+typedef void ihevcd_hbd_fmt_conv_444sp_to_444p_ft(UWORD16 *pu2_y_src,
+                                                  UWORD16 *pu2_uv_src,
+                                                  UWORD16 *pu2_y_dst,
+                                                  UWORD16 *pu2_u_dst,
+                                                  UWORD16 *pu2_v_dst,
+                                                  WORD32 wd,
+                                                  WORD32 ht,
+                                                  WORD32 src_y_strd,
+                                                  WORD32 src_uv_strd,
+                                                  WORD32 dst_y_strd,
+                                                  WORD32 dst_uv_strd);
+
+typedef void ihevcd_hbd_fmt_conv_400_to_420p_ft(UWORD16 *pu2_y_src,
+                                                UWORD16 *pu2_y_dst,
+                                                UWORD16 *pu2_u_dst,
+                                                UWORD16 *pu2_v_dst,
+                                                WORD32 wd,
+                                                WORD32 ht,
+                                                WORD32 src_y_strd,
+                                                WORD32 dst_y_strd,
+                                                WORD32 dst_uv_strd,
+                                                WORD32 bit_depth);
+
+typedef void ihevcd_hbd_fmt_conv_400_to_420sp_ft(UWORD16 *pu2_y_src,
+                                                 UWORD16 *pu2_y_dst,
+                                                 UWORD16 *pu2_uv_dst,
+                                                 WORD32 wd,
+                                                 WORD32 ht,
+                                                 WORD32 src_y_strd,
+                                                 WORD32 dst_y_strd,
+                                                 WORD32 dst_uv_strd,
+                                                 WORD32 bit_depth);
+
+typedef ihevcd_fmt_conv_420sp_to_420sp_ft ihevcd_fmt_conv_420sp_to_420sp_swap_uv_ft;
+typedef ihevcd_fmt_conv_444sp_to_444p_ft ihevcd_fmt_conv_422sp_to_422p_ft;
+typedef ihevcd_fmt_conv_444sp_to_444p_ft ihevcd_fmt_conv_422sp_to_420p_ft;
+typedef ihevcd_hbd_fmt_conv_420sp_to_420p_ft ihevcd_hbd_fmt_conv_422sp_to_422p_ft;
+typedef ihevcd_hbd_fmt_conv_420sp_to_420p_ft ihevcd_hbd_fmt_conv_422sp_to_420p_ft;
+
 /* C function declarations */
 ihevcd_fmt_conv_420sp_to_420sp_ft ihevcd_fmt_conv_420sp_to_420sp;
 ihevcd_fmt_conv_420sp_to_420p_ft ihevcd_fmt_conv_420sp_to_420p;
 ihevcd_fmt_conv_444sp_to_444p_ft ihevcd_fmt_conv_444sp_to_444p;
 ihevcd_fmt_conv_444sp_to_420p_ft ihevcd_fmt_conv_444sp_to_420p;
 ihevcd_hbd_fmt_conv_420sp_to_420p_ft ihevcd_hbd_fmt_conv_420sp_to_420p;
+ihevcd_fmt_conv_420sp_to_420sp_swap_uv_ft ihevcd_fmt_conv_420sp_to_420sp_swap_uv;
+ihevcd_fmt_conv_422sp_to_422p_ft ihevcd_fmt_conv_422sp_to_422p;
+ihevcd_fmt_conv_422sp_to_420p_ft ihevcd_fmt_conv_422sp_to_420p;
+ihevcd_fmt_conv_luma_copy_ft ihevcd_fmt_conv_luma_copy;
+ihevcd_fmt_conv_400_to_420p_ft ihevcd_fmt_conv_400_to_420p;
+ihevcd_fmt_conv_400_to_420sp_ft ihevcd_fmt_conv_400_to_420sp;
+ihevcd_hbd_fmt_conv_420sp_to_420sp_ft ihevcd_hbd_fmt_conv_420sp_to_420sp;
+ihevcd_hbd_fmt_conv_422sp_to_422p_ft ihevcd_hbd_fmt_conv_422sp_to_422p;
+ihevcd_hbd_fmt_conv_422sp_to_420p_ft ihevcd_hbd_fmt_conv_422sp_to_420p;
 ihevcd_hbd_fmt_conv_444sp_to_420p_ft ihevcd_hbd_fmt_conv_444sp_to_420p;
+ihevcd_hbd_fmt_conv_444sp_to_444p_ft ihevcd_fmt_conv_hbd_444sp_to_444p;
+ihevcd_hbd_fmt_conv_400_to_420p_ft ihevcd_hbd_fmt_conv_400_to_420p;
+ihevcd_hbd_fmt_conv_400_to_420sp_ft ihevcd_hbd_fmt_conv_400_to_420sp;
 
 /* A9Q function declarations */
 ihevcd_fmt_conv_420sp_to_420sp_ft ihevcd_fmt_conv_420sp_to_420sp_a9q;

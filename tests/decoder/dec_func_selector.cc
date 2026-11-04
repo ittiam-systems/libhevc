@@ -57,6 +57,8 @@ const ihevcd_func_selector_t test_arm32 = []() {
   ihevcd_func_selector_t ret = ref;
 #ifndef DARWIN
   ihevcd_init_function_ptr_a9q(&ret);
+  // Decoder uses this on SOC_HISI_37X and the C version on other SoCs
+  ret.ihevcd_fmt_conv_420sp_to_420sp_fptr = &ihevcd_fmt_conv_420sp_to_420sp_a9q;
 #endif
   return ret;
 }();
