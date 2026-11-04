@@ -21,3 +21,9 @@ libhevcd_add_gtest_executable(
   ihevcd_itrans_recon_dc_test
   SOURCES ${HEVC_ROOT}/tests/decoder/ihevcd_itrans_recon_dc_test.cc
 )
+
+libhevcd_add_gtest_executable(
+  ihevcd_fmt_conv_test
+  SOURCES ${HEVC_ROOT}/tests/decoder/ihevcd_fmt_conv_test.cc
+          ${HEVC_ROOT}/tests/decoder/ihevcd_fmt_conv_utils.cc
+)
