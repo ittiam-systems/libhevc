@@ -123,3 +123,97 @@ INSTANTIATE_TEST_SUITE_P(ITransResOther, ITransResTest,
                                             ::testing::Values(0),
                                             ::testing::ValuesIn(getTstArch())),
                          PrintITransResTestParam);
+
+// ---------------------------- ITransResDC -----------------------------------
+
+// Param: trans_size, coeff (DC coefficient value), bit_depth, stride_pad, arch
+using ITransResDCTestParam = std::tuple<int, int, int, int, IV_ARCH_T>;
+
+class ITransResDCTest : public ::testing::TestWithParam<ITransResDCTestParam> {
+ protected:
+  void SetUp() override {
+    std::tie(trans_size, coeff, bit_depth, stride_pad, arch) = GetParam();
+    // The function takes log2 of the size
+    log2_trans_size = 0;
+    while ((1 << log2_trans_size) < trans_size) log2_trans_size++;
+
+    ref = get_ref_func_ptr();
+    tst = get_tst_func_ptr(arch);
+    if (tst == nullptr) {
+      GTEST_SKIP() << "No function table for this architecture";
+    }
+  }
+
+  void Run() {
+    ihevc_itrans_res_dc_ft* ref_fn = ref->ihevc_itrans_res_dc_fptr;
+    ihevc_itrans_res_dc_ft* tst_fn = tst->ihevc_itrans_res_dc_fptr;
+    if (tst_fn == nullptr || tst_fn == ref_fn) {
+      GTEST_SKIP() << "Architecture does not implement this function";
+    }
+
+    // Guard row below the block catches writes past the last row
+    const WORD32 dst_strd = trans_size + stride_pad;
+    std::vector<WORD16> ref_dst(dst_strd * (trans_size + 1));
+    FillRandom(ref_dst, static_cast<WORD16>(-32768), static_cast<WORD16>(32767), 42);
+    std::vector<WORD16> tst_dst = ref_dst;
+
+    ref_fn(ref_dst.data(), dst_strd, log2_trans_size, static_cast<WORD16>(coeff),
+           static_cast<UWORD8>(bit_depth));
+    tst_fn(tst_dst.data(), dst_strd, log2_trans_size, static_cast<WORD16>(coeff),
+           static_cast<UWORD8>(bit_depth));
+
+    // Compare all of dst (stride padding too) so writes outside the block are caught
+    ASSERT_EQ(ref_dst, tst_dst);
+  }
+
+  int trans_size;
+  int log2_trans_size;
+  int coeff;
+  int bit_depth;
+  int stride_pad;
+  IV_ARCH_T arch;
+  const ihevc_func_selector_t* ref;
+  const ihevc_func_selector_t* tst;
+};
+
+TEST_P(ITransResDCTest, Run) { Run(); }
+
+std::string PrintITransResDCTestParam(const testing::TestParamInfo<ITransResDCTestParam>& info) {
+  int trans_size, coeff, bit_depth, stride_pad;
+  IV_ARCH_T arch;
+  std::tie(trans_size, coeff, bit_depth, stride_pad, arch) = info.param;
+  const std::string coeff_str =
+      (coeff < 0) ? "neg" + std::to_string(-coeff) : std::to_string(coeff);
+  return "size_" + std::to_string(trans_size) + "_coeff_" + coeff_str + "_bd_" +
+         std::to_string(bit_depth) + "_strd_" + std::to_string(trans_size + stride_pad) + "_" +
+         get_arch_str(arch);
+}
+
+std::vector<ITransResDCTestParam> GenerateITransResDCTestParams() {
+  const int sizes[] = {4, 8, 16, 32};
+  // Boundary and typical DC coefficient values, plus the rounding thresholds where DC becomes
+  // +/-1 (8-bit: 63 / -66, 10-bit: 15 / -18) and a mid-range DC
+  const int coeffs[] = {0, 62, 63, -65, -66, 14, 15, -17, -18, 500, -1200, 12800, -12800, 32767,
+                        -32768};
+  const int bit_depths[] = {8, 10};
+  // 0: tight stride and 1: odd stride
+  const int stride_pads[] = {0, 1};
+
+  std::vector<ITransResDCTestParam> params;
+  for (int size : sizes) {
+    for (int coeff : coeffs) {
+      for (int bit_depth : bit_depths) {
+        for (int stride_pad : stride_pads) {
+          for (auto arch : getTstArch()) {
+            params.emplace_back(size, coeff, bit_depth, stride_pad, arch);
+          }
+        }
+      }
+    }
+  }
+  return params;
+}
+
+INSTANTIATE_TEST_SUITE_P(ITransResDC, ITransResDCTest,
+                         ::testing::ValuesIn(GenerateITransResDCTestParams()),
+                         PrintITransResDCTestParam);
