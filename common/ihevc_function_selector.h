@@ -219,6 +219,15 @@ typedef struct
     ihevc_hbd_chroma_itrans_recon_8x8_ft *ihevc_hbd_chroma_itrans_recon_8x8_fptr;
     ihevc_hbd_chroma_itrans_recon_16x16_ft *ihevc_hbd_chroma_itrans_recon_16x16_fptr;
     ihevc_hbd_chroma_itrans_recon_32x32_ft *ihevc_hbd_chroma_itrans_recon_32x32_fptr;
+    ihevc_hbd_recon_4x4_ttype1_ft *ihevc_hbd_recon_4x4_ttype1_fptr;
+    ihevc_hbd_recon_4x4_ft *ihevc_hbd_recon_4x4_fptr;
+    ihevc_hbd_recon_8x8_ft *ihevc_hbd_recon_8x8_fptr;
+    ihevc_hbd_recon_16x16_ft *ihevc_hbd_recon_16x16_fptr;
+    ihevc_hbd_recon_32x32_ft *ihevc_hbd_recon_32x32_fptr;
+    ihevc_hbd_chroma_recon_4x4_ft *ihevc_hbd_chroma_recon_4x4_fptr;
+    ihevc_hbd_chroma_recon_8x8_ft *ihevc_hbd_chroma_recon_8x8_fptr;
+    ihevc_hbd_chroma_recon_16x16_ft *ihevc_hbd_chroma_recon_16x16_fptr;
+    ihevc_hbd_chroma_recon_32x32_ft *ihevc_hbd_chroma_recon_32x32_fptr;
     ihevc_hbd_inter_pred_ft *ihevc_hbd_inter_pred_chroma_copy_fptr;
     ihevc_hbd_inter_pred_w16out_ft *ihevc_hbd_inter_pred_chroma_copy_w16out_fptr;
     ihevc_hbd_inter_pred_ft *ihevc_hbd_inter_pred_chroma_horz_fptr;

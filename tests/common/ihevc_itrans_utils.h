@@ -47,6 +47,8 @@ using HbdITransReconFn = ihevc_hbd_itrans_recon_4x4_ft*;
 using HbdChromaITransReconFn = ihevc_hbd_chroma_itrans_recon_4x4_ft*;
 using ReconFn = ihevc_recon_4x4_ft*;
 using ChromaReconFn = ihevc_chroma_recon_4x4_ft*;
+using HbdReconFn = ihevc_hbd_recon_4x4_ft*;
+using HbdChromaReconFn = ihevc_hbd_chroma_recon_4x4_ft*;
 
 ITransFn GetITransFn(const ihevc_func_selector_t* selector, int trans_size,
                      int ttype);
@@ -68,6 +70,8 @@ ReconFn GetReconFn(const ihevc_func_selector_t* selector, int trans_size,
                    int ttype);
 ChromaReconFn GetChromaReconFn(const ihevc_func_selector_t* selector,
                                int trans_size);
+HbdReconFn GetHbdReconFn(const ihevc_func_selector_t* selector, int trans_size, int ttype);
+HbdChromaReconFn GetHbdChromaReconFn(const ihevc_func_selector_t* selector, int trans_size);
 
 // Configuration for ITrans Recon buffers
 struct ITransReconConfig {
@@ -79,6 +83,10 @@ struct ITransReconConfig {
   int plane;       // chroma only: 0 for U, 1 for V
   bool sparse;     // scattered coefficients, giving zero masks with holes
   bool full_range; // coefficients over the whole WORD16 range (saturation paths)
+  // full_range only: add 16-bit min/max values so src + pred overflows
+  bool saturate = false;
+  // Pred in its own buffer with its own stride, instead of sharing dst
+  bool separate_pred = false;
 };
 
 // Buffers structure for ITrans Recon operations.
@@ -86,7 +94,8 @@ template <typename T>
 struct ITransReconBuffers {
   std::vector<WORD16> src;
   std::vector<WORD16> tmp;
-  std::vector<T> dst;  // holds pred on input, recon on output
+  std::vector<T> dst;   // recon output (also pred input unless separate_pred)
+  std::vector<T> pred;  // separate_pred only
   WORD32 src_strd;
   WORD32 pred_strd;
   WORD32 dst_strd;
@@ -94,13 +103,23 @@ struct ITransReconBuffers {
   WORD32 zero_rows;
   int offset;
 
-  T* pred_ptr() { return dst.data() + offset; }
+  T* pred_ptr() { return (pred.empty() ? dst.data() : pred.data()) + offset; }
   T* dst_ptr() { return dst.data() + offset; }
 };
 
 // Creates ITrans Recon buffers.
 template <typename T>
 ITransReconBuffers<T> CreateITransReconBuffers(const ITransReconConfig& cfg);
+
+// Input data for the recon tests
+enum class ReconVariant {
+  kSmall,   // realistic residuals
+  kFull,    // whole WORD16 range, overflows src + pred
+  kSparse,  // scattered residuals, zero masks with holes
+};
+
+// Returns "small", "full" or "sparse"
+const char* GetReconVariantStr(ReconVariant variant);
 
 // Non-zero transform coefficient region dimensions
 struct NonZeroRegion {

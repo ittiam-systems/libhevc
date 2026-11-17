@@ -36,23 +36,14 @@
 
 namespace {
 
-// Test parameters: trans_size, ttype (0: normal, 1: ttype1), arch,
-// non_zero_cols
-using ReconTestParam = std::tuple<int, int, IV_ARCH_T, int>;
+// Test parameters: trans_size, ttype (0: normal, 1: ttype1), arch, non_zero_cols, bit_depth,
+// variant
+using ReconTestParam = std::tuple<int, int, IV_ARCH_T, int, int, ReconVariant>;
 
 class ReconTest : public ::testing::TestWithParam<ReconTestParam> {
  protected:
   void SetUp() override {
-    std::tie(trans_size, ttype, arch, num_non_zero_cols) = GetParam();
-
-    src_strd = trans_size;
-    pred_strd = trans_size;
-    dst_strd = trans_size;
-
-    pi2_src.resize(trans_size * trans_size);
-    pu1_pred.resize(trans_size * trans_size);
-    pu1_dst_ref.resize(trans_size * trans_size);
-    pu1_dst_tst.resize(trans_size * trans_size);
+    std::tie(trans_size, ttype, arch, num_non_zero_cols, bit_depth, variant) = GetParam();
 
     ref = get_ref_func_ptr();
     tst = get_tst_func_ptr(arch);
@@ -76,6 +67,49 @@ class ReconTest : public ::testing::TestWithParam<ReconTestParam> {
   }
 
   void RunTest() {
+    if (bit_depth == 8) {
+      RunTest8bit();
+    } else {
+      RunTestHbd();
+    }
+  }
+
+  void RunTestHbd() {
+    HbdReconFn ref_fn = GetHbdReconFn(ref, trans_size, ttype);
+    HbdReconFn tst_fn = GetHbdReconFn(tst, trans_size, ttype);
+    if (tst_fn == nullptr || tst_fn == ref_fn) {
+      GTEST_SKIP() << "Architecture does not implement this function";
+    }
+
+    const ITransReconConfig cfg{trans_size, /*nz_rows=*/trans_size, num_non_zero_cols, bit_depth,
+                                /*is_chroma=*/false, /*plane=*/0,
+                                /*sparse=*/variant == ReconVariant::kSparse,
+                                /*full_range=*/variant == ReconVariant::kFull,
+                                /*saturate=*/variant == ReconVariant::kFull,
+                                /*separate_pred=*/true};
+    ITransReconBuffers<UWORD16> ref_buf = CreateITransReconBuffers<UWORD16>(cfg);
+    ITransReconBuffers<UWORD16> tst_buf = ref_buf;
+
+    ref_fn(ref_buf.src.data(), ref_buf.pred_ptr(), ref_buf.dst_ptr(), ref_buf.src_strd,
+           ref_buf.pred_strd, ref_buf.dst_strd, ref_buf.zero_cols, static_cast<UWORD8>(bit_depth));
+    tst_fn(tst_buf.src.data(), tst_buf.pred_ptr(), tst_buf.dst_ptr(), tst_buf.src_strd,
+           tst_buf.pred_strd, tst_buf.dst_strd, tst_buf.zero_cols, static_cast<UWORD8>(bit_depth));
+
+    // Compare all of dst (stride padding too) so writes outside the block are caught
+    ASSERT_EQ(ref_buf.dst, tst_buf.dst);
+  }
+
+  void RunTest8bit() {
+    // 8-bit only; HBD uses CreateITransReconBuffers
+    src_strd = trans_size;
+    pred_strd = trans_size;
+    dst_strd = trans_size;
+
+    pi2_src.resize(trans_size * trans_size);
+    pu1_pred.resize(trans_size * trans_size);
+    pu1_dst_ref.resize(trans_size * trans_size);
+    pu1_dst_tst.resize(trans_size * trans_size);
+
     // Residuals are typically in the range of S16 after inverse transform
     FillRandomSubBlock(pi2_src.data(), trans_size, src_strd, trans_size,
                        num_non_zero_cols, static_cast<WORD16>(-512),
@@ -109,6 +143,8 @@ class ReconTest : public ::testing::TestWithParam<ReconTestParam> {
 
   int trans_size;
   int ttype;
+  int bit_depth;
+  ReconVariant variant;
   IV_ARCH_T arch;
   const ihevc_func_selector_t* ref;
   const ihevc_func_selector_t* tst;
@@ -127,18 +163,23 @@ TEST_P(ReconTest, Run) { RunTest(); }
 
 std::string PrintReconTestParam(
     const testing::TestParamInfo<ReconTestParam>& info) {
-  WORD32 trans_size, ttype, non_zero_cols;
+  WORD32 trans_size, ttype, non_zero_cols, bit_depth;
   IV_ARCH_T arch;
-  std::tie(trans_size, ttype, arch, non_zero_cols) = info.param;
+  ReconVariant variant;
+  std::tie(trans_size, ttype, arch, non_zero_cols, bit_depth, variant) = info.param;
   std::stringstream ss;
   ss << "size_" << trans_size << "_ttype_" << ttype << "_nzc_" << non_zero_cols
-     << "_" << get_arch_str(arch);
+     << "_bd_" << bit_depth << "_" << GetReconVariantStr(variant) << "_"
+     << get_arch_str(arch);
   return ss.str();
 }
 
 std::vector<ReconTestParam> GenerateReconTestParams() {
   std::vector<ReconTestParam> params;
-  const WORD32 nz_options[] = {1, 2, 4, 8, 16, 32};
+  // 0: all columns zero
+  const WORD32 nz_options[] = {0, 1, 2, 4, 8, 16, 32};
+  const ReconVariant variants[] = {ReconVariant::kSmall, ReconVariant::kFull,
+                                   ReconVariant::kSparse};
 
   auto add_params_for_size = [&](int size, const int* ttypes, int num_ttypes) {
     for (int t = 0; t < num_ttypes; t++) {
@@ -146,7 +187,13 @@ std::vector<ReconTestParam> GenerateReconTestParams() {
       for (auto arch : getTstArch()) {
         for (WORD32 nnzc : nz_options) {
           if (nnzc > size) continue;
-          params.emplace_back(size, ttype, arch, nnzc);
+          for (int bit_depth : {8, 10}) {
+            for (ReconVariant variant : variants) {
+              // 8-bit: small only
+              if (bit_depth == 8 && variant != ReconVariant::kSmall) continue;
+              params.emplace_back(size, ttype, arch, nnzc, bit_depth, variant);
+            }
+          }
         }
       }
     }

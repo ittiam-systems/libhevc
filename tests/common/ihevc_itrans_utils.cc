@@ -18,6 +18,7 @@
 
 #include "ihevc_itrans_utils.h"
 
+#include <algorithm>
 #include <random>
 #include <string>
 #include <vector>
@@ -219,6 +220,35 @@ ChromaReconFn GetChromaReconFn(const ihevc_func_selector_t* selector,
   return nullptr;
 }
 
+HbdReconFn GetHbdReconFn(const ihevc_func_selector_t* selector, int trans_size, int ttype) {
+  if (!selector) return nullptr;
+  if (trans_size == 4) {
+    return (ttype == 1) ? selector->ihevc_hbd_recon_4x4_ttype1_fptr
+                        : selector->ihevc_hbd_recon_4x4_fptr;
+  } else if (trans_size == 8) {
+    return selector->ihevc_hbd_recon_8x8_fptr;
+  } else if (trans_size == 16) {
+    return selector->ihevc_hbd_recon_16x16_fptr;
+  } else if (trans_size == 32) {
+    return selector->ihevc_hbd_recon_32x32_fptr;
+  }
+  return nullptr;
+}
+
+HbdChromaReconFn GetHbdChromaReconFn(const ihevc_func_selector_t* selector, int trans_size) {
+  if (!selector) return nullptr;
+  if (trans_size == 4) {
+    return selector->ihevc_hbd_chroma_recon_4x4_fptr;
+  } else if (trans_size == 8) {
+    return selector->ihevc_hbd_chroma_recon_8x8_fptr;
+  } else if (trans_size == 16) {
+    return selector->ihevc_hbd_chroma_recon_16x16_fptr;
+  } else if (trans_size == 32) {
+    return selector->ihevc_hbd_chroma_recon_32x32_fptr;
+  }
+  return nullptr;
+}
+
 void GenerateITransInput(int trans_size, int ttype, int nz_cols, int nz_rows,
                          WORD16* pi2_coeffs, UWORD8* pu1_pred_recon,
                          WORD32* zero_cols, WORD32* zero_rows) {
@@ -300,18 +330,23 @@ ITransReconBuffers<T> CreateITransReconBuffers(const ITransReconConfig& cfg) {
 
   ITransReconBuffers<T> b;
   b.src_strd = trans_size;
-  b.pred_strd = (cfg.is_chroma ? 2 : 1) * trans_size + stride_pad;
-  b.dst_strd = b.pred_strd;
+  b.dst_strd = (cfg.is_chroma ? 2 : 1) * trans_size + stride_pad;
+  // Different pred stride catches swapped strides
+  b.pred_strd = cfg.separate_pred ? b.dst_strd + 8 : b.dst_strd;
   b.offset = cfg.plane;
 
   // Guard row below the block catches writes and covers SIMD over-reads
   b.src.resize(trans_size * trans_size);
   b.tmp.resize(tmp_size);
   b.dst.resize(b.dst_strd * (trans_size + 1));
+  if (cfg.separate_pred) b.pred.resize(b.pred_strd * (trans_size + 1));
 
   std::mt19937 rng(0);
   std::uniform_int_distribution<int> coeff(coeff_min, coeff_max);
   std::uniform_int_distribution<int> keep(0, 3);
+  // Own generator, so other configs keep their values
+  std::mt19937 sat_rng(7);
+  std::uniform_int_distribution<int> pick(0, 7);
   for (int r = 0; r < cfg.nz_rows; ++r) {
     for (int c = 0; c < cfg.nz_cols; ++c) {
       // Sparse: keep 1 in 4, always the corner so the region size stays the same
@@ -320,6 +355,12 @@ ITransReconBuffers<T> CreateITransReconBuffers(const ITransReconConfig& cfg) {
       WORD16 val = static_cast<WORD16>(coeff(rng));
       // A zero corner would shrink the region, so redraw until it is non-zero
       while (corner && val == 0) val = static_cast<WORD16>(coeff(rng));
+      if (cfg.full_range && cfg.saturate) {
+        // Corner is always max so every block overflows; others are min/max 1 in 8 each
+        const int p = pick(sat_rng);
+        if (corner || p == 1) val = 32767;
+        else if (p == 0) val = -32768;
+      }
       b.src[r * b.src_strd + c] = val;
     }
   }
@@ -336,10 +377,25 @@ ITransReconBuffers<T> CreateITransReconBuffers(const ITransReconConfig& cfg) {
     }
   }
 
-  // Random pred (in dst) and stale tmp, so stray writes and reads are caught
-  FillRandom(b.dst, static_cast<T>(0), max_val, 42);
+  // Random pred and stale tmp, so stray writes and reads are caught
+  if (cfg.separate_pred) {
+    FillRandom(b.pred, static_cast<T>(0), max_val, 42);
+    // Out-of-range fill catches unwritten dst samples
+    std::fill(b.dst.begin(), b.dst.end(), static_cast<T>(0xAAAA));
+  } else {
+    FillRandom(b.dst, static_cast<T>(0), max_val, 42);
+  }
   FillRandom(b.tmp, static_cast<WORD16>(-32768), static_cast<WORD16>(32767), 1337);
   return b;
+}
+
+const char* GetReconVariantStr(ReconVariant variant) {
+  switch (variant) {
+    case ReconVariant::kSmall: return "small";
+    case ReconVariant::kFull: return "full";
+    case ReconVariant::kSparse: return "sparse";
+  }
+  return "unknown";
 }
 
 // Explicit instantiations for 8-bit and HBD

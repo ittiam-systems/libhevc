@@ -38,14 +38,54 @@
 
 namespace {
 
-// Test parameters: trans_size, arch, non_zero_cols, offset (0 for U, 1 for V)
-using ChromaReconTestParam = std::tuple<int, IV_ARCH_T, int, int>;
+// Test parameters: trans_size, arch, non_zero_cols, offset (0 for U, 1 for V), bit_depth,
+// variant
+using ChromaReconTestParam = std::tuple<int, IV_ARCH_T, int, int, int, ReconVariant>;
 
 class ChromaReconTest : public ::testing::TestWithParam<ChromaReconTestParam> {
  protected:
   void SetUp() override {
-    std::tie(trans_size, arch, num_non_zero_cols, offset) = GetParam();
+    std::tie(trans_size, arch, num_non_zero_cols, offset, bit_depth, variant) = GetParam();
 
+    ref = get_ref_func_ptr();
+    tst = get_tst_func_ptr(arch);
+  }
+
+  void RunTest() {
+    if (bit_depth == 8) {
+      RunTest8bit();
+    } else {
+      RunTestHbd();
+    }
+  }
+
+  void RunTestHbd() {
+    HbdChromaReconFn ref_fn = GetHbdChromaReconFn(ref, trans_size);
+    HbdChromaReconFn tst_fn = GetHbdChromaReconFn(tst, trans_size);
+    if (tst_fn == nullptr || tst_fn == ref_fn) {
+      GTEST_SKIP() << "Architecture does not implement this function";
+    }
+
+    const ITransReconConfig cfg{trans_size, /*nz_rows=*/trans_size, num_non_zero_cols, bit_depth,
+                                /*is_chroma=*/true, /*plane=*/offset,
+                                /*sparse=*/variant == ReconVariant::kSparse,
+                                /*full_range=*/variant == ReconVariant::kFull,
+                                /*saturate=*/variant == ReconVariant::kFull,
+                                /*separate_pred=*/true};
+    ITransReconBuffers<UWORD16> ref_buf = CreateITransReconBuffers<UWORD16>(cfg);
+    ITransReconBuffers<UWORD16> tst_buf = ref_buf;
+
+    ref_fn(ref_buf.src.data(), ref_buf.pred_ptr(), ref_buf.dst_ptr(), ref_buf.src_strd,
+           ref_buf.pred_strd, ref_buf.dst_strd, ref_buf.zero_cols, static_cast<UWORD8>(bit_depth));
+    tst_fn(tst_buf.src.data(), tst_buf.pred_ptr(), tst_buf.dst_ptr(), tst_buf.src_strd,
+           tst_buf.pred_strd, tst_buf.dst_strd, tst_buf.zero_cols, static_cast<UWORD8>(bit_depth));
+
+    // Compare all of dst (stride padding too) so writes outside the block are caught
+    ASSERT_EQ(ref_buf.dst, tst_buf.dst);
+  }
+
+  void RunTest8bit() {
+    // 8-bit only; HBD uses CreateITransReconBuffers
     src_strd = trans_size;
     pred_strd = trans_size * 2;
     dst_strd = trans_size * 2;
@@ -55,11 +95,6 @@ class ChromaReconTest : public ::testing::TestWithParam<ChromaReconTestParam> {
     pu1_dst_ref.resize(trans_size * trans_size * 2);
     pu1_dst_tst.resize(trans_size * trans_size * 2);
 
-    ref = get_ref_func_ptr();
-    tst = get_tst_func_ptr(arch);
-  }
-
-  void RunTest() {
     FillRandomSubBlock(pi2_src.data(), trans_size, src_strd, trans_size,
                        num_non_zero_cols, static_cast<WORD16>(-512),
                        static_cast<WORD16>(511), 0);
@@ -86,6 +121,8 @@ class ChromaReconTest : public ::testing::TestWithParam<ChromaReconTestParam> {
 
   int trans_size;
   int offset;
+  int bit_depth;
+  ReconVariant variant;
   IV_ARCH_T arch;
   const ihevc_func_selector_t* ref;
   const ihevc_func_selector_t* tst;
@@ -104,26 +141,37 @@ TEST_P(ChromaReconTest, Run) { RunTest(); }
 
 std::string PrintChromaReconTestParam(
     const testing::TestParamInfo<ChromaReconTestParam>& info) {
-  WORD32 trans_size, non_zero_cols, offset;
+  WORD32 trans_size, non_zero_cols, offset, bit_depth;
   IV_ARCH_T arch;
-  std::tie(trans_size, arch, non_zero_cols, offset) = info.param;
+  ReconVariant variant;
+  std::tie(trans_size, arch, non_zero_cols, offset, bit_depth, variant) = info.param;
   std::stringstream ss;
   ss << "size_" << trans_size << "_nzc_" << non_zero_cols << "_component_"
-     << (offset == 0 ? "U" : "V") << "_" << get_arch_str(arch);
+     << (offset == 0 ? "U" : "V") << "_bd_" << bit_depth << "_"
+     << GetReconVariantStr(variant) << "_" << get_arch_str(arch);
   return ss.str();
 }
 
 std::vector<ChromaReconTestParam> GenerateChromaReconTestParams() {
   std::vector<ChromaReconTestParam> params;
-  const WORD32 nz_options[] = {1, 2, 4, 8, 16, 32};
+  // 0: all columns zero
+  const WORD32 nz_options[] = {0, 1, 2, 4, 8, 16, 32};
   const int offsets[] = {0, 1};
+  const ReconVariant variants[] = {ReconVariant::kSmall, ReconVariant::kFull,
+                                   ReconVariant::kSparse};
 
   auto add_params_for_size = [&](int size) {
     for (auto arch : getTstArch()) {
       for (WORD32 nnzc : nz_options) {
         if (nnzc > size) continue;
         for (int offset : offsets) {
-          params.emplace_back(size, arch, nnzc, offset);
+          for (int bit_depth : {8, 10}) {
+            for (ReconVariant variant : variants) {
+              // 8-bit: small only
+              if (bit_depth == 8 && variant != ReconVariant::kSmall) continue;
+              params.emplace_back(size, arch, nnzc, offset, bit_depth, variant);
+            }
+          }
         }
       }
     }
