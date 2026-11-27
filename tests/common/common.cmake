@@ -198,4 +198,9 @@ if(ENABLE_BENCHMARKS)
     ihevc_weighted_pred_benchmark
     SOURCES ${HEVC_ROOT}/tests/common/ihevc_weighted_pred_benchmark.cc
   )
+
+  libhevc_add_benchmark_executable(
+    ihevc_mem_fns_benchmark
+    SOURCES ${HEVC_ROOT}/tests/common/ihevc_mem_fns_benchmark.cc
+  )
 endif()
