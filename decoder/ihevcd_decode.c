@@ -141,6 +141,7 @@ static UWORD32 ihevcd_map_error(IHEVCD_ERROR_T e_error)
         case IHEVCD_UNSUPPORTED_BIT_DEPTH:
         case IVD_MEM_ALLOC_FAILED:
         case IVD_STREAM_WIDTH_HEIGHT_NOT_SUPPORTED:
+        case IHEVCD_UNSUPPORTED_MULTILAYER:
             error_code |= 1 << IVD_FATALERROR;
             break;
         case IHEVCD_INVALID_DISP_STRD:
@@ -478,6 +479,7 @@ WORD32 ihevcd_decode(iv_obj_t *ps_codec_obj, void *pv_api_ip, void *pv_api_op)
     WORD32 proc_idx = 0;
     WORD32 prev_proc_idx = 0;
     WORD32 frm_skipped = 0;
+    WORD32 is_multilayer = 0;
 
     /* Initialize error code */
     ps_codec->i4_error_code = 0;
@@ -783,11 +785,14 @@ WORD32 ihevcd_decode(iv_obj_t *ps_codec_obj, void *pv_api_ip, void *pv_api_op)
                          bits_len);
 
         ret = ihevcd_nal_unit(ps_codec);
+        if((WORD32)IHEVCD_UNSUPPORTED_MULTILAYER == ret)
+            is_multilayer = 1;
 
         /* If the frame is incomplete and
          * the bytes remaining is zero or a header is received,
          * complete the frame treating it to be in error */
-        if(ps_codec->i4_pic_present &&
+        if((ret != (IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER) &&
+                        ps_codec->i4_pic_present &&
                         (ps_codec->s_parse.i4_next_ctb_indx != ps_codec->s_parse.ps_sps->i4_pic_size_in_ctb))
         {
             if((ps_codec->i4_bytes_remaining - (nal_len + nal_ofst) <= MIN_START_CODE_LEN) ||
@@ -1115,6 +1120,11 @@ WORD32 ihevcd_decode(iv_obj_t *ps_codec_obj, void *pv_api_ip, void *pv_api_op)
        (IHEVCD_SUCCESS == ret) && frm_skipped)
     {
         ps_codec->i4_error_code = IVD_DEC_FRM_SKIPPED;
+        ret = IV_FAIL;
+    }
+    if(is_multilayer)
+    {
+        ps_codec->i4_error_code = IHEVCD_UNSUPPORTED_MULTILAYER;
         ret = IV_FAIL;
     }
     ihevcd_fill_outargs(ps_codec, ps_hevcd_dec_ip, ps_hevcd_dec_op);
