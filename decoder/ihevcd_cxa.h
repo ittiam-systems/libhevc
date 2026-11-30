@@ -140,6 +140,11 @@ typedef enum {
     IHEVCD_INSUFFICIENT_METADATA_BUFFER,
 
     /**
+     * Multilayer (e.g. MV-HEVC) stream not supported
+     */
+    IHEVCD_UNSUPPORTED_MULTILAYER,
+
+    /**
      * Generic failure
      */
     IHEVCD_FAIL                             = 0x7FFFFFFF

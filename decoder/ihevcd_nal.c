@@ -297,8 +297,8 @@ IHEVCD_ERROR_T ihevcd_nal_unit_header(bitstrm_t *ps_bitstrm, nal_header_t *ps_na
     /* Syntax : nal_unit_type */
     ps_nal->i1_nal_unit_type = ihevcd_bits_get(ps_bitstrm, 6);
 
-    /* Syntax : nuh_reserved_zero_6bits */
-    unused = ihevcd_bits_get(ps_bitstrm, 6);
+    /* Syntax : nuh_layer_id */
+    ps_nal->i1_nuh_layer_id = ihevcd_bits_get(ps_bitstrm, 6);
 
     /* Syntax : nuh_temporal_id_plus1 */
     ps_nal->i1_nuh_temporal_id = (WORD32)ihevcd_bits_get(ps_bitstrm, 3) - 1;
@@ -337,6 +337,12 @@ IHEVCD_ERROR_T ihevcd_nal_unit(codec_t *ps_codec)
 
     ret = ihevcd_nal_unit_header(&ps_codec->s_parse.s_bitstrm, &s_nal);
     RETURN_IF((ret != (IHEVCD_ERROR_T)IHEVCD_SUCCESS), ret);
+
+    if((0 == ps_codec->i4_slice_error) && (s_nal.i1_nuh_layer_id > 0))
+    {
+        ps_codec->i4_error_code = IHEVCD_UNSUPPORTED_MULTILAYER;
+        return (IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER;
+    }
 
     if(ps_codec->i4_slice_error)
         s_nal.i1_nal_unit_type = ps_codec->s_parse.ps_slice_hdr->i1_nal_unit_type;
@@ -408,7 +414,11 @@ IHEVCD_ERROR_T ihevcd_nal_unit(codec_t *ps_codec)
             break;
 
         case NAL_VPS        :
-            // ret = ihevcd_parse_vps(ps_codec);
+            ret = ihevcd_parse_vps(ps_codec);
+            if((IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER != ret)
+            {
+                ret = (IHEVCD_ERROR_T)IHEVCD_SUCCESS;
+            }
             DEBUG_PRINT_NAL_INFO(ps_codec, s_nal.i1_nal_unit_type);
             break;
 
