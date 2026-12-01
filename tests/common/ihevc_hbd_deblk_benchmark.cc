@@ -181,16 +181,17 @@ void RegisterAllBenchmarks() {
   // Register HBD Chroma deblocking benchmarks
   for (int bit_depth : {8, 10}) {
     for (bool is_vert : {true, false}) {
-      for (int fmt : {1, 3}) {  // 1: YUV420, 3: YUV444
+      for (int fmt : {1, 2, 3}) {  // 1: YUV420, 2: YUV422, 3: YUV444
         for (int qp : {28, 44}) {
           for (auto arch : arches) {
             if (arch != ARCH_NA && !GetHbdChromaTargetFn(arch, is_vert)) {
               continue;
             }
             std::string arch_name = GetArchName(arch);
+            std::string fmt_name = (fmt == 1) ? "420" : (fmt == 2) ? "422" : "444";
             std::string name = "BM_HbdDeblkChroma/" +
                                std::string(is_vert ? "vert" : "horz") +
-                               "/fmt_" + (fmt == 1 ? "420" : "444") + "/qp_" +
+                               "/fmt_" + fmt_name + "/qp_" +
                                std::to_string(qp) + "/" +
                                std::to_string(bit_depth) + "bit/" + arch_name;
 
