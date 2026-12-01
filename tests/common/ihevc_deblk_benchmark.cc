@@ -103,7 +103,7 @@ void BM_DeblkChroma(benchmark::State& state, DeblkChromaConfig config) {
     return;
   }
 
-  DeblkChromaFn fn = GetChromaTargetFn(selector, is_vert);
+  DeblkChromaFn fn = GetChromaTargetFn(selector, is_vert, chroma_fmt_idc);
   if (!fn) {
     state.SkipWithError("Target function pointer is null");
     return;
@@ -115,7 +115,7 @@ void BM_DeblkChroma(benchmark::State& state, DeblkChromaConfig config) {
   // Correctness verification against C reference prior to measurement
   if (arch != ARCH_NA) {
     const ihevc_func_selector_t* ref_selector = get_ref_func_ptr();
-    DeblkChromaFn ref_fn = GetChromaTargetFn(ref_selector, is_vert);
+    DeblkChromaFn ref_fn = GetChromaTargetFn(ref_selector, is_vert, chroma_fmt_idc);
     if (ref_fn) {
       std::vector<UWORD8> ref_src(src);
       std::vector<UWORD8> tst_src(src);
@@ -184,14 +184,14 @@ void RegisterAllBenchmarks() {
 
   // Register Chroma deblocking benchmarks
   for (bool is_vert : {true, false}) {
-    for (int fmt : {1, 3}) {  // 1: YUV420, 3: YUV444
+    for (int fmt : {1, 2, 3}) {  // 1: YUV420, 2: YUV422, 3: YUV444
       for (int qp : {28, 44}) {
         for (auto arch : arches) {
           std::string arch_name = GetArchName(arch);
+          std::string fmt_name = (fmt == 1) ? "420" : (fmt == 2) ? "422" : "444";
           std::string name = "BM_DeblkChroma/" +
                              std::string(is_vert ? "vert" : "horz") + "/fmt_" +
-                             (fmt == 1 ? "420" : "444") + "/qp_" +
-                             std::to_string(qp) + "/" + arch_name;
+                             fmt_name + "/qp_" + std::to_string(qp) + "/" + arch_name;
 
           DeblkChromaConfig cfg{is_vert,           qp,  qp,
                                 /*qp_offset_u=*/0,
