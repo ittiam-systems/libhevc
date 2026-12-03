@@ -2463,7 +2463,7 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
     ps_pps->i1_num_ref_idx_l1_default_active = value + 1;
 
     SEV_PARSE("pic_init_qp_minus26", i4_value, ps_bitstrm);
-    if(i4_value < -26 || i4_value > 25)
+    if(i4_value < -(26 + (6 * ps_sps->i1_bit_depth_luma_minus8)) || i4_value > 25)
     {
         return IHEVCD_INVALID_PARAMETER;
     }
