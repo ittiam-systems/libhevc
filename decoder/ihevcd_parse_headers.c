@@ -1422,10 +1422,14 @@ IHEVCD_ERROR_T ihevcd_parse_vps(codec_t *ps_codec)
     ps_vps->i1_vps_id = vps_id;
 
     BITS_PARSE("vps_reserved_three_2bits", value, ps_bitstrm, 2);
-    ASSERT(value == 3);
 
     BITS_PARSE("vps_max_layers_minus1", value, ps_bitstrm, 6);
     //ps_vps->i1_vps_max_layers = value + 1;
+    if(value > 0)
+    {
+        ps_codec->i4_error_code = IHEVCD_UNSUPPORTED_MULTILAYER;
+        return (IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER;
+    }
 
 
 
@@ -2098,14 +2102,20 @@ IHEVCD_ERROR_T ihevcd_parse_sps(codec_t *ps_codec)
         // main-rext 8-bit profiles require these fields to be off
         return IHEVCD_INVALID_PARAMETER;
     }
-    if(ps_sps->i1_sps_multilayer_extension_flag || ps_sps->i1_sps_3d_extension_flag
-                    || ps_sps->i1_sps_scc_extension_flag)
+    if(ps_sps->i1_sps_multilayer_extension_flag)
+    {
+        return (IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER;
+    }
+    if(ps_sps->i1_sps_3d_extension_flag || ps_sps->i1_sps_scc_extension_flag)
     {
         return IHEVCD_UNSUPPORTED_TOOL_SET;
     }
 #else
-    if(ps_sps->i1_sps_range_extension_flag || ps_sps->i1_sps_multilayer_extension_flag
-                    || ps_sps->i1_sps_3d_extension_flag || ps_sps->i1_sps_scc_extension_flag)
+    if(ps_sps->i1_sps_multilayer_extension_flag)
+    {
+        return (IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER;
+    }
+    if(ps_sps->i1_sps_range_extension_flag || ps_sps->i1_sps_3d_extension_flag || ps_sps->i1_sps_scc_extension_flag)
     {
         // TODO: add support for parsing these syntax elements
         return IHEVCD_UNSUPPORTED_TOOL_SET;
@@ -2847,15 +2857,21 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
         return IHEVCD_INVALID_PARAMETER;
     }
 
-    if(ps_pps->i1_pps_multilayer_extension_flag || ps_pps->i1_pps_3d_extension_flag
-                    || ps_pps->i1_pps_scc_extension_flag)
+    if(ps_pps->i1_pps_multilayer_extension_flag)
+    {
+        return (IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER;
+    }
+    if(ps_pps->i1_pps_3d_extension_flag || ps_pps->i1_pps_scc_extension_flag)
     {
         // TODO: add support for parsing these syntax elements
         return IHEVCD_UNSUPPORTED_TOOL_SET;
     }
 #else
-    if(ps_pps->i1_pps_range_extension_flag || ps_pps->i1_pps_multilayer_extension_flag
-                    || ps_pps->i1_pps_3d_extension_flag || ps_pps->i1_pps_scc_extension_flag)
+    if(ps_pps->i1_pps_multilayer_extension_flag)
+    {
+        return (IHEVCD_ERROR_T)IHEVCD_UNSUPPORTED_MULTILAYER;
+    }
+    if(ps_pps->i1_pps_range_extension_flag || ps_pps->i1_pps_3d_extension_flag || ps_pps->i1_pps_scc_extension_flag)
     {
         // TODO: add support for parsing these syntax elements
         return IHEVCD_UNSUPPORTED_TOOL_SET;
