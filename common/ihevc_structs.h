@@ -1816,6 +1816,11 @@ typedef struct
     WORD8 i1_nal_unit_type;
 
     /**
+     *  NAL layer id
+     */
+    WORD8 i1_nuh_layer_id;
+
+    /**
      *  NAL temporal id
      */
     WORD8 i1_nuh_temporal_id;
