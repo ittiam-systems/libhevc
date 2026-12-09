@@ -2111,14 +2111,6 @@ IHEVCD_ERROR_T ihevcd_parse_sps(codec_t *ps_codec)
     }
 #endif
 
-    /* Allow base-layer decoding by ignoring the multilayer extension flag for 8-bit 4:2:0 streams.
-    * For all other profiles, return an error if the flag is set. */
-    if(ps_sps->i1_sps_multilayer_extension_flag &&
-        ((ps_sps->i1_chroma_format_idc != CHROMA_FMT_IDC_YUV420) || (ps_sps->i1_bit_depth_luma_minus8 != 0)))
-    {
-        return IHEVCD_UNSUPPORTED_TOOL_SET;
-    }
-
     if((UWORD8 *)ps_bitstrm->pu4_buf > ps_bitstrm->pu1_buf_max)
     {
         return IHEVCD_INVALID_PARAMETER;
@@ -2867,14 +2859,6 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
         return IHEVCD_UNSUPPORTED_TOOL_SET;
     }
 #endif
-
-    /* Allow base-layer decoding by ignoring the multilayer extension flag for 8-bit 4:2:0 streams.
-    * For all other profiles, return an error if the flag is set. */
-    if(ps_pps->i1_pps_multilayer_extension_flag &&
-        ((ps_sps->i1_chroma_format_idc != CHROMA_FMT_IDC_YUV420) || (ps_sps->i1_bit_depth_luma_minus8 != 0)))
-    {
-        return IHEVCD_UNSUPPORTED_TOOL_SET;
-    }
 
     if((UWORD8 *)ps_bitstrm->pu4_buf > ps_bitstrm->pu1_buf_max)
         return IHEVCD_INVALID_PARAMETER;
