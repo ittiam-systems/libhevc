@@ -136,6 +136,7 @@ ihevcd_fmt_conv_420sp_to_420p_ft ihevcd_fmt_conv_420sp_to_420p_a9a;
 
 /* NEONINTR function declarations */
 ihevcd_fmt_conv_444sp_to_420p_ft ihevcd_fmt_conv_444sp_to_420p_neonintr;
+ihevcd_hbd_fmt_conv_420sp_to_420p_ft ihevcd_hbd_fmt_conv_420sp_to_420p_neonintr;
 ihevcd_hbd_fmt_conv_444sp_to_420p_ft ihevcd_hbd_fmt_conv_444sp_to_420p_neonintr;
 
 /* SSSe31 function declarations */

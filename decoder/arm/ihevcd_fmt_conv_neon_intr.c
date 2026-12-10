@@ -29,6 +29,7 @@
 * @par List of Functions:
 *  - ihevcd_fmt_conv_444sp_to_420p_neonintr()
 *  - ihevcd_hbd_fmt_conv_444sp_to_420p_neonintr()
+*  - ihevcd_hbd_fmt_conv_420sp_to_420p_neonintr()
 *
 * @remarks
 *  None
@@ -645,5 +646,197 @@ void ihevcd_hbd_fmt_conv_444sp_to_420p_neonintr(UWORD16 *pu2_y_src,
                 pu2_v_dst_last[total_cols] = pu2_uv_src_last[(wd - 1) * 2 + 1];
             }
         }
+    }
+}
+
+/**
+*******************************************************************************
+*
+* @brief Function to convert a High Bit Depth 420SP buffer to 420P buffer using
+* ARM NEON intrinsics
+*
+* @par   Description
+* Copies the luma plane (unless disable_luma_copy is non-zero) and
+* de-interleaves the 4:2:0 semi-planar UV chroma plane into separate U
+* and V planar buffers.
+*
+* @param[in] pu2_y_src
+*   Input Y pointer
+*
+* @param[in] pu2_uv_src
+*   Input UV pointer (UV is interleaved)
+*
+* @param[out] pu2_y_dst
+*   Output Y pointer
+*
+* @param[out] pu2_u_dst
+*   Output U pointer
+*
+* @param[out] pu2_v_dst
+*   Output V pointer
+*
+* @param[in] wd
+*   Width
+*
+* @param[in] ht
+*   Height
+*
+* @param[in] src_y_strd
+*   Input Y stride
+*
+* @param[in] src_uv_strd
+*   Input UV stride
+*
+* @param[in] dst_y_strd
+*   Output Y stride
+*
+* @param[in] dst_uv_strd
+*   Output U or V stride
+*
+* @param[in] is_u_first
+*   Flag to indicate if U is first in interleaved chroma
+*
+* @param[in] disable_luma_copy
+*   Flag to disable luma copy
+*
+* @returns None
+*
+* @remarks None
+*
+*******************************************************************************
+*/
+void ihevcd_hbd_fmt_conv_420sp_to_420p_neonintr(UWORD16 *pu2_y_src,
+                                                UWORD16 *pu2_uv_src,
+                                                UWORD16 *pu2_y_dst,
+                                                UWORD16 *pu2_u_dst,
+                                                UWORD16 *pu2_v_dst,
+                                                WORD32 wd,
+                                                WORD32 ht,
+                                                WORD32 src_y_strd,
+                                                WORD32 src_uv_strd,
+                                                WORD32 dst_y_strd,
+                                                WORD32 dst_uv_strd,
+                                                WORD32 is_u_first,
+                                                WORD32 disable_luma_copy)
+{
+    WORD32 num_rows, num_cols;
+    WORD32 i;
+
+    if((0 == disable_luma_copy) && (wd > 0))
+    {
+        /* Copy luma */
+        for(i = 0; i < ht; i++)
+        {
+            memcpy(pu2_y_dst, pu2_y_src, wd * sizeof(UWORD16));
+            pu2_y_src += src_y_strd;
+            pu2_y_dst += dst_y_strd;
+        }
+    }
+
+    /* De-interleave U and V and copy to destination */
+    if(!is_u_first)
+    {
+        UWORD16 *pu2_tmp = pu2_u_dst;
+        pu2_u_dst = pu2_v_dst;
+        pu2_v_dst = pu2_tmp;
+    }
+
+    num_rows = ht >> 1;
+    num_cols = wd >> 1;
+
+    for(i = 0; i < num_rows; i++)
+    {
+        UWORD16 *pu2_src_uv_row = pu2_uv_src;
+        UWORD16 *pu2_dst_u_row = pu2_u_dst;
+        UWORD16 *pu2_dst_v_row = pu2_v_dst;
+        WORD32 rem = num_cols;
+
+        while(rem >= 32)
+        {
+            uint16x8x2_t v_uv0 = vld2q_u16(pu2_src_uv_row);
+            uint16x8x2_t v_uv1 = vld2q_u16(pu2_src_uv_row + 16);
+            uint16x8x2_t v_uv2 = vld2q_u16(pu2_src_uv_row + 32);
+            uint16x8x2_t v_uv3 = vld2q_u16(pu2_src_uv_row + 48);
+
+            vst1q_u16(pu2_dst_u_row, v_uv0.val[0]);
+            vst1q_u16(pu2_dst_u_row + 8, v_uv1.val[0]);
+            vst1q_u16(pu2_dst_u_row + 16, v_uv2.val[0]);
+            vst1q_u16(pu2_dst_u_row + 24, v_uv3.val[0]);
+
+            vst1q_u16(pu2_dst_v_row, v_uv0.val[1]);
+            vst1q_u16(pu2_dst_v_row + 8, v_uv1.val[1]);
+            vst1q_u16(pu2_dst_v_row + 16, v_uv2.val[1]);
+            vst1q_u16(pu2_dst_v_row + 24, v_uv3.val[1]);
+
+            pu2_src_uv_row += 64;
+            pu2_dst_u_row += 32;
+            pu2_dst_v_row += 32;
+            rem -= 32;
+        }
+
+        if(rem >= 16)
+        {
+            uint16x8x2_t v_uv0 = vld2q_u16(pu2_src_uv_row);
+            uint16x8x2_t v_uv1 = vld2q_u16(pu2_src_uv_row + 16);
+
+            vst1q_u16(pu2_dst_u_row, v_uv0.val[0]);
+            vst1q_u16(pu2_dst_u_row + 8, v_uv1.val[0]);
+
+            vst1q_u16(pu2_dst_v_row, v_uv0.val[1]);
+            vst1q_u16(pu2_dst_v_row + 8, v_uv1.val[1]);
+
+            pu2_src_uv_row += 32;
+            pu2_dst_u_row += 16;
+            pu2_dst_v_row += 16;
+            rem -= 16;
+        }
+
+        if(rem >= 8)
+        {
+            uint16x8x2_t v_uv0 = vld2q_u16(pu2_src_uv_row);
+
+            vst1q_u16(pu2_dst_u_row, v_uv0.val[0]);
+            vst1q_u16(pu2_dst_v_row, v_uv0.val[1]);
+
+            pu2_src_uv_row += 16;
+            pu2_dst_u_row += 8;
+            pu2_dst_v_row += 8;
+            rem -= 8;
+        }
+
+        if(rem >= 4)
+        {
+            uint16x4x2_t v_uv0 = vld2_u16(pu2_src_uv_row);
+
+            vst1_u16(pu2_dst_u_row, v_uv0.val[0]);
+            vst1_u16(pu2_dst_v_row, v_uv0.val[1]);
+
+            pu2_src_uv_row += 8;
+            pu2_dst_u_row += 4;
+            pu2_dst_v_row += 4;
+            rem -= 4;
+        }
+
+        if(rem >= 2)
+        {
+            pu2_dst_u_row[0] = pu2_src_uv_row[0];
+            pu2_dst_v_row[0] = pu2_src_uv_row[1];
+            pu2_dst_u_row[1] = pu2_src_uv_row[2];
+            pu2_dst_v_row[1] = pu2_src_uv_row[3];
+            pu2_src_uv_row += 4;
+            pu2_dst_u_row += 2;
+            pu2_dst_v_row += 2;
+            rem -= 2;
+        }
+
+        if(rem > 0)
+        {
+            pu2_dst_u_row[0] = pu2_src_uv_row[0];
+            pu2_dst_v_row[0] = pu2_src_uv_row[1];
+        }
+
+        pu2_src_uv_row += src_uv_strd;
+        pu2_dst_u_row += dst_uv_strd;
+        pu2_dst_v_row += dst_uv_strd;
     }
 }
