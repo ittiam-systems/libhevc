@@ -245,5 +245,6 @@ void ihevcd_init_function_ptr_av8(func_selector_t *ps_func_selector)
     ps_func_selector->ihevc_hbd_pad_top_fptr                            =  &ihevc_hbd_pad_top_neonintr;
     ps_func_selector->ihevc_hbd_pad_bottom_fptr                         =  &ihevc_hbd_pad_bottom_neonintr;
 
+    ps_func_selector->ihevcd_hbd_fmt_conv_420sp_to_420p_fptr            =  &ihevcd_hbd_fmt_conv_420sp_to_420p_neonintr;
     ps_func_selector->ihevcd_hbd_fmt_conv_444sp_to_420p_fptr            =  &ihevcd_hbd_fmt_conv_444sp_to_420p_neonintr;
 }
