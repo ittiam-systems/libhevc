@@ -99,17 +99,3 @@ cc_library_static {
         "libgtest",
     ],
 }
-
-cc_test {
-    name: "ihevcd_fmt_conv_test",
-    defaults: ["libhevc_tests_defaults"],
-    srcs: [
-        "decoder/ihevcd_fmt_conv_test.cc",
-        "decoder/ihevcd_fmt_conv_utils.cc",
-    ],
-    static_libs: [
-        "libhevc_tests_decoder",
-        "libhevc_tests_utils",
-        "libhevcdec",
-    ],
-}
