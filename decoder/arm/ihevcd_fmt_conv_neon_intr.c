@@ -835,8 +835,8 @@ void ihevcd_hbd_fmt_conv_420sp_to_420p_neonintr(UWORD16 *pu2_y_src,
             pu2_dst_v_row[0] = pu2_src_uv_row[1];
         }
 
-        pu2_src_uv_row += src_uv_strd;
-        pu2_dst_u_row += dst_uv_strd;
-        pu2_dst_v_row += dst_uv_strd;
+        pu2_uv_src += src_uv_strd;
+        pu2_u_dst += dst_uv_strd;
+        pu2_v_dst += dst_uv_strd;
     }
 }
