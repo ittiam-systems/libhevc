@@ -323,3 +323,9 @@ cc_benchmark {
     defaults: ["libhevc_benchmarks_defaults"],
     srcs: ["ihevc_weighted_pred_benchmark.cc"],
 }
+
+cc_benchmark {
+    name: "ihevc_mem_fns_benchmark",
+    defaults: ["libhevc_benchmarks_defaults"],
+    srcs: ["ihevc_mem_fns_benchmark.cc"],
+}
