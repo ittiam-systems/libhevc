@@ -90,6 +90,10 @@ cc_library_static {
             ],
 
             srcs: [
+                "arm/ihevc_chroma_itrans_recon_neon_intr.c",
+                "arm/ihevc_chroma_itrans_recon_8x8_neon_intr.c",
+                "arm/ihevc_chroma_itrans_recon_16x16_neon_intr.c",
+                "arm/ihevc_chroma_itrans_recon_32x32_neon_intr.c",
                 "arm/ihevc_hbd_chroma_itrans_recon_neon_intr.c",
                 "arm/ihevc_hbd_chroma_itrans_recon_8x8_neon_intr.c",
                 "arm/ihevc_hbd_chroma_itrans_recon_16x16_neon_intr.c",
@@ -185,6 +189,10 @@ cc_library_static {
                 "arm/ihevc_deblk_luma_horz.s",
                 "arm/ihevc_deblk_luma_vert.s",
                 "arm/ihevc_function_selector_a9q.c",
+                "arm/ihevc_chroma_itrans_recon_neon_intr.c",
+                "arm/ihevc_chroma_itrans_recon_8x8_neon_intr.c",
+                "arm/ihevc_chroma_itrans_recon_16x16_neon_intr.c",
+                "arm/ihevc_chroma_itrans_recon_32x32_neon_intr.c",
                 "arm/ihevc_hbd_chroma_itrans_recon_neon_intr.c",
                 "arm/ihevc_hbd_chroma_itrans_recon_8x8_neon_intr.c",
                 "arm/ihevc_hbd_chroma_itrans_recon_16x16_neon_intr.c",
