@@ -1141,7 +1141,8 @@ WORD32 ihevcd_init(codec_t *ps_codec)
 
     if(ps_codec->pu1_bitsbuf_static)
     {
-        memset(ps_codec->pu1_bitsbuf_static, 0, ps_codec->u4_bitsbuf_size_static + 16);
+        memset(ps_codec->pu1_bitsbuf_static, 0,
+               ps_codec->u4_bitsbuf_size_static + MAX_CTB_BITSBUF_SIZE);
     }
 
     ps_codec->u4_allocate_dynamic_done = 0;
@@ -1401,9 +1402,10 @@ WORD32 ihevcd_allocate_static_bufs(iv_obj_t **pps_codec_obj,
 
     /* Request memory for static bitstream buffer which holds bitstream after emulation prevention */
     size = MIN_BITSBUF_SIZE;
-    pv_buf = pf_aligned_alloc(pv_mem_ctxt, 128, size + 16); //Alloc extra for parse optimization
+    // Alloc extra (worth one CTB) for parse optimization
+    pv_buf = pf_aligned_alloc(pv_mem_ctxt, 128, size + MAX_CTB_BITSBUF_SIZE);
     RETURN_IF((NULL == pv_buf), IV_FAIL);
-    memset(pv_buf, 0, size + 16);
+    memset(pv_buf, 0, size + MAX_CTB_BITSBUF_SIZE);
     ps_codec->pu1_bitsbuf_static = pv_buf;
     ps_codec->u4_bitsbuf_size_static = size;
 
@@ -2243,10 +2245,11 @@ WORD32 ihevcd_allocate_dynamic_bufs(codec_t *ps_codec)
         if(size > MIN_BITSBUF_SIZE)
         {
             //Alloc extra for parse optimization
-            pv_buf = ps_codec->pf_aligned_alloc(pv_mem_ctxt, 128, size + 16);
+            pv_buf = ps_codec->pf_aligned_alloc(pv_mem_ctxt, 128,
+                                                size + MAX_CTB_BITSBUF_SIZE);
             RETURN_IF((NULL == pv_buf), IV_FAIL);
 
-            memset(pv_buf, 0, size + 16);
+            memset(pv_buf, 0, size + MAX_CTB_BITSBUF_SIZE);
             ps_codec->pu1_bitsbuf_dynamic = pv_buf;
             ps_codec->u4_bitsbuf_size_dynamic = size;
         }
