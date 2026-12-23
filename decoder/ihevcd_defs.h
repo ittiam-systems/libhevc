@@ -178,6 +178,13 @@
  * Minimum bistream buffer size
  */
 #define MIN_BITSBUF_SIZE (1024 * 1024)
+
+
+/**
+ * Maximum bistream buffer size for a CTB
+ */
+#define MAX_CTB_BITSBUF_SIZE (64 * 64 * 3)
+
 /**
  *****************************************************************************
  * Macro to compute total size required to hold on set of scaling matrices
