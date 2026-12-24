@@ -685,6 +685,7 @@ static WORD32 ihevcd_parse_hrd_parameters(bitstrm_t *ps_bitstrm,
 {
     WORD32 ret = (IHEVCD_ERROR_T)IHEVCD_SUCCESS;
     WORD32 i;
+    UWORD32 value;
 
     ps_hrd->u1_nal_hrd_parameters_present_flag = 0;
     ps_hrd->u1_vcl_hrd_parameters_present_flag = 0;
@@ -746,11 +747,12 @@ static WORD32 ihevcd_parse_hrd_parameters(bitstrm_t *ps_bitstrm,
 
         if(ps_hrd->au1_fixed_pic_rate_within_cvs_flag[i])
         {
-            UEV_PARSE("elemental_duration_in_tc_minus1[ i ]", ps_hrd->au2_elemental_duration_in_tc_minus1[i], ps_bitstrm);
-            if(ps_hrd->au2_elemental_duration_in_tc_minus1[i] > 2047)
+            UEV_PARSE("elemental_duration_in_tc_minus1[ i ]", value, ps_bitstrm);
+            if(value > 2047)
             {
                 return IHEVCD_INVALID_PARAMETER;
             }
+            ps_hrd->au2_elemental_duration_in_tc_minus1[i] = value;
         }
         else
         {
@@ -759,11 +761,12 @@ static WORD32 ihevcd_parse_hrd_parameters(bitstrm_t *ps_bitstrm,
 
         if(!ps_hrd->au1_low_delay_hrd_flag[i])
         {
-            UEV_PARSE("cpb_cnt_minus1[ i ]", ps_hrd->au1_cpb_cnt_minus1[i], ps_bitstrm);
-            if(ps_hrd->au1_cpb_cnt_minus1[i] > (MAX_CPB_CNT - 1))
+            UEV_PARSE("cpb_cnt_minus1[ i ]", value, ps_bitstrm);
+            if(value > (MAX_CPB_CNT - 1))
             {
                 return IHEVCD_INVALID_PARAMETER;
             }
+            ps_hrd->au1_cpb_cnt_minus1[i] = value;
         }
 
         if(ps_hrd->u1_nal_hrd_parameters_present_flag)
@@ -910,16 +913,19 @@ static WORD32 ihevcd_parse_vui_parameters(bitstrm_t *ps_bitstrm,
     ps_vui->u1_chroma_sample_loc_type_bottom_field = 0;
     if(ps_vui->u1_chroma_loc_info_present_flag)
     {
-        UEV_PARSE("chroma_sample_loc_type_top_field", ps_vui->u1_chroma_sample_loc_type_top_field, ps_bitstrm);
-        if(ps_vui->u1_chroma_sample_loc_type_top_field > CHROMA_FMT_IDC_YUV444_PLANES + 1)
+        UWORD32 value;
+        UEV_PARSE("chroma_sample_loc_type_top_field", value, ps_bitstrm);
+        if(value > CHROMA_FMT_IDC_YUV444_PLANES + 1)
         {
             return IHEVCD_INVALID_PARAMETER;
         }
-        UEV_PARSE("chroma_sample_loc_type_bottom_field", ps_vui->u1_chroma_sample_loc_type_bottom_field, ps_bitstrm);
-        if(ps_vui->u1_chroma_sample_loc_type_bottom_field > CHROMA_FMT_IDC_YUV444_PLANES + 1)
+        ps_vui->u1_chroma_sample_loc_type_top_field = value;
+        UEV_PARSE("chroma_sample_loc_type_bottom_field", value, ps_bitstrm);
+        if(value > CHROMA_FMT_IDC_YUV444_PLANES + 1)
         {
             return IHEVCD_INVALID_PARAMETER;
         }
+        ps_vui->u1_chroma_sample_loc_type_bottom_field = value;
     }
 
     BITS_PARSE("neutral_chroma_indication_flag", ps_vui->u1_neutral_chroma_indication_flag, ps_bitstrm, 1);
@@ -980,25 +986,32 @@ static WORD32 ihevcd_parse_vui_parameters(bitstrm_t *ps_bitstrm,
         {
             return IHEVCD_INVALID_PARAMETER;
         }
-        UEV_PARSE("max_bytes_per_pic_denom", ps_vui->u1_max_bytes_per_pic_denom, ps_bitstrm);
-        if(ps_vui->u1_max_bytes_per_pic_denom > 16)
         {
-            return IHEVCD_INVALID_PARAMETER;
-        }
-        UEV_PARSE("max_bits_per_min_cu_denom", ps_vui->u1_max_bits_per_mincu_denom, ps_bitstrm);
-        if(ps_vui->u1_max_bits_per_mincu_denom > 16)
-        {
-            return IHEVCD_INVALID_PARAMETER;
-        }
-        UEV_PARSE("log2_max_mv_length_horizontal", ps_vui->u1_log2_max_mv_length_horizontal, ps_bitstrm);
-        if(ps_vui->u1_max_bits_per_mincu_denom > 16)
-        {
-            return IHEVCD_INVALID_PARAMETER;
-        }
-        UEV_PARSE("log2_max_mv_length_vertical", ps_vui->u1_log2_max_mv_length_vertical, ps_bitstrm);
-        if(ps_vui->u1_max_bits_per_mincu_denom > 15)
-        {
-            return IHEVCD_INVALID_PARAMETER;
+            UWORD32 value;
+            UEV_PARSE("max_bytes_per_pic_denom", value, ps_bitstrm);
+            if(value > 16)
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
+            ps_vui->u1_max_bytes_per_pic_denom = value;
+            UEV_PARSE("max_bits_per_min_cu_denom", value, ps_bitstrm);
+            if(value > 16)
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
+            ps_vui->u1_max_bits_per_mincu_denom = value;
+            UEV_PARSE("log2_max_mv_length_horizontal", value, ps_bitstrm);
+            if(value > 15)
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
+            ps_vui->u1_log2_max_mv_length_horizontal = value;
+            UEV_PARSE("log2_max_mv_length_vertical", value, ps_bitstrm);
+            if(value > 15)
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
+            ps_vui->u1_log2_max_mv_length_vertical = value;
         }
     }
 
