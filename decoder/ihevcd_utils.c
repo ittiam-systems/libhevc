@@ -193,11 +193,11 @@ WORD32 ihevcd_get_total_pic_buf_size(codec_t *ps_codec,
                                      WORD32 wd,
                                      WORD32 ht)
 {
-    WORD32 size;
+    LWORD64 size;
     WORD32 pixel_size = ps_codec->i4_pixel_size_y;
-    WORD32 num_luma_samples;
+    LWORD64 num_luma_samples;
     WORD32 max_dpb_size;
-    WORD32 num_samples;
+    LWORD64 num_samples;
 
 
     sps_t *ps_sps = (ps_codec->s_parse.ps_sps_base + ps_codec->i4_sps_id);
@@ -214,8 +214,13 @@ WORD32 ihevcd_get_total_pic_buf_size(codec_t *ps_codec,
      * (Wd + horz_pad) * (Ht + vert_pad) * (2 * max_dpb_size + 1)
      */
 
+    if((wd <= 0) || (ht <= 0) || (pixel_size <= 0))
+    {
+        return -1;
+    }
+
     /* Account for padding area */
-    num_luma_samples = (wd + PAD_WD) * (ht + PAD_HT);
+    num_luma_samples = (LWORD64)(wd + PAD_WD) * (ht + PAD_HT);
 
     /* Account for chroma */
     if(ps_sps->i1_chroma_format_idc == CHROMA_FMT_IDC_YUV444)
@@ -242,7 +247,16 @@ WORD32 ihevcd_get_total_pic_buf_size(codec_t *ps_codec,
     /* Account for bit depth of pixels */
     size *= pixel_size;
 
-    return size;
+    /* The allocation size is passed around as WORD32; reject sizes that
+     * do not fit instead of overflowing into a negative/wrapped size.
+     * This is reachable with SPS-allowed maxima (8448x4320, DPB 16 +
+     * reorder 15, 10-bit or 4:4:4). */
+    if(size > 0x7fffffff)
+    {
+        return -1;
+    }
+
+    return (WORD32)size;
 }
 /**
 *******************************************************************************

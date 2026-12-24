@@ -2319,6 +2319,7 @@ WORD32 ihevcd_allocate_dynamic_bufs(codec_t *ps_codec)
          * based on when parsing and processing threads are synchronized
          */
         size = ihevcd_get_total_pic_buf_size(ps_codec, wd, ht);
+        RETURN_IF((size <= 0), IV_FAIL);
         pv_buf = ps_codec->pf_aligned_alloc(pv_mem_ctxt, 128, size);
         RETURN_IF((NULL == pv_buf), IV_FAIL);
         memset(pv_buf, 0, size);
