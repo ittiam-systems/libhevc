@@ -514,7 +514,7 @@ UWORD32 ihevcd_uev(bitstrm_t *ps_bitstrm)
                  ps_bitstrm->u4_nxt_word,
                  u4_clz);
     }
-    return ((1 << u4_clz) + u4_bits_read - 1);
+    return ((1U << u4_clz) + u4_bits_read - 1);
 
 }
 
@@ -574,7 +574,7 @@ WORD32 ihevcd_sev(bitstrm_t *ps_bitstrm)
                  ps_bitstrm->u4_nxt_word,
                  u4_clz);
     }
-    u4_abs_val = ((1 << u4_clz) + u4_bits_read) >> 1;
+    u4_abs_val = ((1U << u4_clz) + u4_bits_read) >> 1;
     if(u4_bits_read & 0x1)
         return (-(WORD32)u4_abs_val);
     else
