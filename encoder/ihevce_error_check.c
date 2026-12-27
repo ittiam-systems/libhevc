@@ -166,11 +166,32 @@ WORD32 ihevce_hle_validate_static_params(ihevce_static_cfg_params_t *ps_static_c
 
     /* derive local variables */
     i4_num_resolutions = ps_static_cfg_prms->s_tgt_lyr_prms.i4_num_res_layers;
+
+    /* Validate the counts before using them to index the fixed size
+       target parameter arrays below and in the log dump. */
+    if((i4_num_resolutions < 1) || (i4_num_resolutions > IHEVCE_MAX_NUM_RESOLUTIONS))
+    {
+        error_code = IHEVCE_NUM_MAX_RESOLUTIONS_NOT_SUPPORTED;
+        ps_sys_api->ihevce_printf(pv_cb_handle, "IHEVCE ERROR: invalid i4_num_resolutions \n");
+        return (IHEVCE_SETUNSUPPORTEDINPUT(error_code));
+    }
+
     for(i4_resolution_id = 0; i4_resolution_id < i4_num_resolutions; i4_resolution_id++)
     {
-        ai4_num_bitrate_instances[i4_resolution_id] =
-            ps_static_cfg_prms->s_tgt_lyr_prms.as_tgt_params[i4_resolution_id]
-                .i4_num_bitrate_instances;
+        WORD32 i4_num_bitrate_instances = ps_static_cfg_prms->s_tgt_lyr_prms
+                                               .as_tgt_params[i4_resolution_id]
+                                               .i4_num_bitrate_instances;
+
+        if((i4_num_bitrate_instances < 1) ||
+           (i4_num_bitrate_instances > IHEVCE_MAX_NUM_BITRATES))
+        {
+            error_code = IHEVCE_INVALID_NUM_BR_INSTANCES;
+            ps_sys_api->ihevce_printf(
+                pv_cb_handle, "IHEVCE ERROR: invalid i4_num_bitrate_instances \n");
+            return (IHEVCE_SETUNSUPPORTEDINPUT(error_code));
+        }
+
+        ai4_num_bitrate_instances[i4_resolution_id] = i4_num_bitrate_instances;
     }
     // clang-format off
     if(0 != ps_static_cfg_prms->i4_log_dump_level)
