@@ -2022,6 +2022,18 @@ IV_API_CALL_STATUS_T ihevce_hle_interface_delete(ihevce_hle_ctxt_t *ps_hle_ctxt)
     WORD32 ai4_num_bitrate_instances[IHEVCE_MAX_NUM_RESOLUTIONS] = { 1 };
 
     i4_num_resolutions = ps_hle_ctxt->ps_static_cfg_prms->s_tgt_lyr_prms.i4_num_res_layers;
+
+    /* Delete is also called when create fails validation, so the count
+       cannot be trusted to index the fixed size arrays here. */
+    if(i4_num_resolutions < 0)
+    {
+        i4_num_resolutions = 0;
+    }
+    if(i4_num_resolutions > IHEVCE_MAX_NUM_RESOLUTIONS)
+    {
+        i4_num_resolutions = IHEVCE_MAX_NUM_RESOLUTIONS;
+    }
+
     for(ctr = 0; ctr < i4_num_resolutions; ctr++)
     {
         ai4_num_bitrate_instances[ctr] =
@@ -2053,8 +2065,7 @@ IV_API_CALL_STATUS_T ihevce_hle_interface_delete(ihevce_hle_ctxt_t *ps_hle_ctxt)
 
         osal_sem_destroy(ps_enc_ctxt->s_thrd_sem_ctxt.pv_out_ctrl_sem_handle);
 
-        for(i = 0; i < ps_hle_ctxt->ps_static_cfg_prms->s_tgt_lyr_prms.as_tgt_params[res_ctr]
-                           .i4_num_bitrate_instances;
+        for(i = 0; (i < ai4_num_bitrate_instances[res_ctr]) && (i < IHEVCE_MAX_NUM_BITRATES);
             i++)
         {
             osal_sem_destroy(ps_enc_ctxt->s_thrd_sem_ctxt.apv_ent_cod_sem_handle[i]);
@@ -2236,7 +2247,10 @@ IV_API_CALL_STATUS_T ihevce_hle_interface_delete(ihevce_hle_ctxt_t *ps_hle_ctxt)
         PROFILE_END(&ps_hle_ctxt->profile_pre_enc_l1l2[res_ctr], "pre enc l1l2 process");
         PROFILE_END(&ps_hle_ctxt->profile_pre_enc_l0ipe[res_ctr], "pre enc l0 ipe process");
         PROFILE_END(&ps_hle_ctxt->profile_enc_me[res_ctr], "enc me process");
-        for(i4_br_id = 0; i4_br_id < ai4_num_bitrate_instances[res_ctr]; i4_br_id++)
+        for(i4_br_id = 0;
+            (i4_br_id < ai4_num_bitrate_instances[res_ctr]) &&
+                (i4_br_id < IHEVCE_MAX_NUM_BITRATES);
+            i4_br_id++)
         {
             PROFILE_END(&ps_hle_ctxt->profile_enc[res_ctr][i4_br_id], "enc loop process");
             PROFILE_END(&ps_hle_ctxt->profile_entropy[res_ctr][i4_br_id], "entropy process");
