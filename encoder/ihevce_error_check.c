@@ -172,6 +172,18 @@ WORD32 ihevce_hle_validate_static_params(ihevce_static_cfg_params_t *ps_static_c
             ps_static_cfg_prms->s_tgt_lyr_prms.as_tgt_params[i4_resolution_id]
                 .i4_num_bitrate_instances;
     }
+    /* Validate tile counts before the static params log dump */
+    if((ps_static_cfg_prms->s_app_tile_params.i4_num_tile_cols < 1) ||
+       (ps_static_cfg_prms->s_app_tile_params.i4_num_tile_cols > MAX_TILE_COLUMNS) ||
+       (ps_static_cfg_prms->s_app_tile_params.i4_num_tile_rows < 1) ||
+       (ps_static_cfg_prms->s_app_tile_params.i4_num_tile_rows > MAX_TILE_ROWS))
+    {
+        error_code = IHEVCE_BAD_TILE_CONFIGURATION;
+        ps_sys_api->ihevce_printf(
+            pv_cb_handle, "IHEVCE ERROR: Invalid tile configuration\n");
+        return IHEVCE_SETUNSUPPORTEDINPUT(error_code);
+    }
+
     // clang-format off
     if(0 != ps_static_cfg_prms->i4_log_dump_level)
     {
