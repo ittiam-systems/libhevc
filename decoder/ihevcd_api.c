@@ -3919,13 +3919,13 @@ WORD32 ihevcd_ctl(iv_obj_t *ps_codec_obj, void *pv_api_ip, void *pv_api_op)
         {
             ivd_ctl_getversioninfo_ip_t *ps_ip;
             ivd_ctl_getversioninfo_op_t *ps_op;
-            IV_API_CALL_STATUS_T ret;
             ps_ip = (ivd_ctl_getversioninfo_ip_t *)pv_api_ip;
             ps_op = (ivd_ctl_getversioninfo_op_t *)pv_api_op;
 
             ps_op->u4_error_code = IV_SUCCESS;
 
-            if((WORD32)ps_ip->u4_version_buffer_size <= 0)
+            if((NULL == ps_ip->pv_version_buffer) ||
+               ((WORD32)ps_ip->u4_version_buffer_size <= 0))
             {
                 ps_op->u4_error_code = IHEVCD_CXA_VERS_BUF_INSUFFICIENT;
                 ret = IV_FAIL;
