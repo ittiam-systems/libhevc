@@ -113,6 +113,10 @@ IV_API_CALL_STATUS_T ihevcd_get_version(CHAR *pc_version_string,
 {
     CHAR ac_version_tmp[MAXVERSION_STRLEN + 1];
     UWORD32 u4_len;
+    if(NULL == pc_version_string)
+    {
+        return IV_FAIL;
+    }
     VERSION(ac_version_tmp, CODEC_NAME, CODEC_RELEASE_TYPE, CODEC_RELEASE_VER, CODEC_VENDOR);
     u4_len = strnlen(ac_version_tmp, MAXVERSION_STRLEN) + 1;
     if(u4_version_buffer_size >= u4_len)
