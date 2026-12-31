@@ -1708,7 +1708,7 @@ WORD32 ihevcd_iquant_itrans_recon_ctb(process_ctxt_t *ps_proc)
                         {
                             /* In case of yuv420sp_vu, prediction happens as usual.         */
                             /* So point the pu1_pred pointer to original prediction pointer */
-                            UWORD8 *pu1_pred_orig = ps_cb_tu->pu1_pred - chroma_yuv420sp_vu_u_offset;
+                            UWORD8 *pu1_pred_orig = ps_cb_tu->pu1_pred - chroma_yuv420sp_vu_u_offset * pixel_size_uv;
 
                             /*    Top-Left | Top-Right | Top | Left | Bottom-Left
                             *      1         4         4     4         4
