@@ -25,7 +25,6 @@
 
 #include "BitsFile.h"
 #include "Md5Wrapper.h"
-#include "RawFile.h"
 
 // Include internal libhevc encoder headers here inside the .cpp file to prevent
 // public header pollution
@@ -104,10 +103,15 @@ std::unique_ptr<EncHelper> EncHelper::Builder::build() {
   helper->mWidth = mWidth;
   helper->mHeight = mHeight;
   helper->mBitrate = mBitrate;
+  helper->mPeakBitrate = mPeakBitrate;
   helper->mFrameRateNum = mFrameRateNum;
   helper->mFrameRateDenom = mFrameRateDenom;
   helper->mRcMode = mRcMode;
+  helper->mVbvBufSize = mVbvBufSize;
+  helper->mInitVbvFullness = mInitVbvFullness;
   helper->mFrameQp = mFrameQp;
+  helper->mMinQp = mMinQp;
+  helper->mMaxQp = mMaxQp;
   helper->mQualityPreset = mQualityPreset;
   helper->mMaxClosedGop = mMaxClosedGop;
   helper->mMinClosedGop = mMinClosedGop;
@@ -118,9 +122,24 @@ std::unique_ptr<EncHelper> EncHelper::Builder::build() {
   helper->mOutFilePath = mOutFilePath;
   helper->mReconMd5FilePath = mReconMd5FilePath;
 
-  // Open input raw YUV file
-  if (!mInputFilePath.has_value() ||
-      !helper->mRawFile.open(*mInputFilePath, true)) {
+  // Open input YUV source (either explicitly supplied or file-backed)
+  if (mYuvSource) {
+    helper->mYuvSource = mYuvSource;
+    if (mYuvSource->isSynthetic()) {
+      if (helper->mWidth == 0 && helper->mHeight == 0) {
+        helper->mWidth = mYuvSource->width();
+        helper->mHeight = mYuvSource->height();
+        helper->mFormat = mYuvSource->format();
+      } else if (helper->mWidth != mYuvSource->width() ||
+                 helper->mHeight != mYuvSource->height() ||
+                 helper->mFormat != mYuvSource->format()) {
+        return nullptr;
+      }
+    }
+  } else if (mInputFilePath.has_value()) {
+    helper->mYuvSource = libhevc::test::YuvSource::fromFile(*mInputFilePath);
+  }
+  if (!helper->mYuvSource || !helper->mYuvSource->isValid()) {
     return nullptr;
   }
 
@@ -178,8 +197,16 @@ bool EncHelper::initEncoder() {
   params.s_src_prms.inp_chr_format = colorFmt;
 
   // Set bitrates (Target & Peak)
+  size_t peakBitrate = (mPeakBitrate > 0) ? mPeakBitrate : mBitrate;
   params.s_tgt_lyr_prms.as_tgt_params[0].ai4_tgt_bitrate[0] = mBitrate;
-  params.s_tgt_lyr_prms.as_tgt_params[0].ai4_peak_bitrate[0] = mBitrate;
+  params.s_tgt_lyr_prms.as_tgt_params[0].ai4_peak_bitrate[0] = peakBitrate;
+  if (mVbvBufSize > 0) {
+    params.s_tgt_lyr_prms.as_tgt_params[0].ai4_max_vbv_buffer_size[0] =
+        mVbvBufSize;
+  }
+  if (mInitVbvFullness > 0) {
+    params.s_config_prms.i4_init_vbv_fullness = mInitVbvFullness;
+  }
 
   // Set frame rate
   params.s_src_prms.i4_frm_rate_num = mFrameRateNum;
@@ -188,6 +215,8 @@ bool EncHelper::initEncoder() {
   // Set rate control mode, QP, and quality preset
   params.s_config_prms.i4_rate_control_mode = mRcMode;
   params.s_tgt_lyr_prms.as_tgt_params[0].ai4_frame_qp[0] = mFrameQp;
+  params.s_config_prms.i4_min_frame_qp = mMinQp;
+  params.s_config_prms.i4_max_frame_qp = mMaxQp;
   params.s_tgt_lyr_prms.as_tgt_params[0].i4_quality_preset =
       static_cast<IHEVCE_QUALITY_CONFIG_T>(mQualityPreset);
 
@@ -220,12 +249,17 @@ bool EncHelper::initEncoder() {
     return false;
   }
 
-  if (!mOutputBuf.allocBuffer(mWidth * mHeight * 3 >> 1)) {
+  size_t outBufSize = std::max<size_t>((mWidth * mHeight * 3) >> 1, 2048);
+  if (!mOutputBuf.allocBuffer(outBufSize)) {
     deinitEncoder();
     return false;
   }
 
+  mIsLast = false;
+  mPts = 0;
+  mForceIdr = false;
   mReconMd5s.clear();
+  mEncodedFrames.clear();
   return true;
 }
 
@@ -269,8 +303,50 @@ std::string EncHelper::computeReconFrameMd5(void* pv_curr_out) {
   return md5.finalize();
 }
 
+void EncHelper::setBitrate(size_t bitrate, size_t peakBitrate) {
+  mBitrate = bitrate;
+  mPeakBitrate = peakBitrate;
+}
+
+void EncHelper::requestKeyFrame() { mForceIdr = true; }
+
+bool EncHelper::readInputFrame() {
+  return mYuvSource && mYuvSource->read(mInputBuf);
+}
+
+bool EncHelper::encodeHeader() {
+  if (!mCodec) {
+    return false;
+  }
+
+  ihevce_out_buf_t outHdr = {};
+  if (ihevce_encode_header(mCodec, &outHdr) != IHEVCE_EOK) {
+    return false;
+  }
+
+  if (outHdr.i4_bytes_generated > 0) {
+    size_t bytes = static_cast<size_t>(outHdr.i4_bytes_generated);
+    if (bytes > mOutputBuf.capacity() && !mOutputBuf.allocBuffer(bytes)) {
+      return false;
+    }
+    std::memcpy(mOutputBuf.data(), outHdr.pu1_output_buf, bytes);
+    mOutputBuf.setSize(bytes);
+    mOutputBuf.setOffset(0);
+    mBitsFile.write(mOutputBuf, bytes);
+  }
+
+  return true;
+}
+
 bool EncHelper::encodeFrame(bool& bytesProduced, bool noInput) {
-  bytesProduced = false;
+  FrameInfo frameInfo;
+  bool ok = encodeFrame(frameInfo, noInput);
+  bytesProduced = ok && frameInfo.outputPresent && frameInfo.outputBytes > 0;
+  return ok;
+}
+
+bool EncHelper::encodeFrame(FrameInfo& frameInfo, bool noInput) {
+  frameInfo = {};
   if (!mCodec) {
     return false;
   }
@@ -288,10 +364,12 @@ bool EncHelper::encodeFrame(bool& bytesProduced, bool noInput) {
       inpPic.ai4_inp_size[i] = mInputBuf.stride(i) * mInputBuf.planeHeight(i);
     }
 
-    inpPic.i4_curr_bitrate = mBitrate;
-    inpPic.i4_curr_peak_bitrate = mBitrate;
-    inpPic.u8_pts = 0;
-    inpPic.i4_force_idr_flag = 0;
+    size_t peakBitrate = (mPeakBitrate > 0) ? mPeakBitrate : mBitrate;
+    inpPic.i4_curr_bitrate = static_cast<WORD32>(mBitrate);
+    inpPic.i4_curr_peak_bitrate = static_cast<WORD32>(peakBitrate);
+    inpPic.u8_pts = mPts++;
+    inpPic.i4_force_idr_flag = mForceIdr ? 1 : 0;
+    mForceIdr = false;
     pInpPic = &inpPic;
   }
 
@@ -300,17 +378,28 @@ bool EncHelper::encodeFrame(bool& bytesProduced, bool noInput) {
     return false;
   }
 
-  if (outPic.i4_bytes_generated > 0) {
-    std::memcpy(mOutputBuf.data(), outPic.pu1_output_buf,
-                outPic.i4_bytes_generated);
-    mOutputBuf.setSize(outPic.i4_bytes_generated);
-    mOutputBuf.setOffset(0);
-    bytesProduced = true;
+  frameInfo.outputPresent = (outPic.i4_bytes_generated > 0);
+  frameInfo.outputBytes = frameInfo.outputPresent
+                              ? static_cast<size_t>(outPic.i4_bytes_generated)
+                              : 0;
+  frameInfo.isKeyFrame = (outPic.i4_is_key_frame != 0);
+  frameInfo.pts = outPic.u8_pts;
+  frameInfo.dts = outPic.i8_dts;
 
-    // Write output bitstream chunk directly to file
-    mBitsFile.write(mOutputBuf, outPic.i4_bytes_generated);
+  if (frameInfo.outputPresent) {
+    if (frameInfo.outputBytes > mOutputBuf.capacity() &&
+        !mOutputBuf.allocBuffer(frameInfo.outputBytes)) {
+      return false;
+    }
+    std::memcpy(mOutputBuf.data(), outPic.pu1_output_buf,
+                frameInfo.outputBytes);
+    mOutputBuf.setSize(frameInfo.outputBytes);
+    mOutputBuf.setOffset(0);
+    mBitsFile.write(mOutputBuf, frameInfo.outputBytes);
+    mEncodedFrames.push_back(frameInfo);
   }
 
+  mIsLast = (outPic.i4_end_flag != 0);
   return true;
 }
 
@@ -320,7 +409,7 @@ bool EncHelper::flushEncoder() {
   }
 
   // Loop internally and delegate to encodeFrame with noInput = true
-  while (true) {
+  while (!mIsLast) {
     bool bytesProduced = false;
     if (!encodeFrame(bytesProduced, true)) {
       return false;
@@ -333,33 +422,12 @@ bool EncHelper::flushEncoder() {
   return true;
 }
 
-bool EncHelper::encodeFile() {
-  mReconMd5s.clear();
-
-  // Encode SPS/PPS header first
-  ihevce_out_buf_t outHdr = {};
-  if (IHEVCE_EOK == ihevce_encode_header(mCodec, &outHdr)) {
-    if (outHdr.i4_bytes_generated > 0) {
-      mOutputBuf.setSize(outHdr.i4_bytes_generated);
-      mOutputBuf.setOffset(0);
-      std::memcpy(mOutputBuf.data(), outHdr.pu1_output_buf,
-                  outHdr.i4_bytes_generated);
-      mBitsFile.write(mOutputBuf, outHdr.i4_bytes_generated);
-    }
-  }
-
-  // Main frame encoding loop
-  while (mRawFile.read(mInputBuf)) {
-    bool bytesProduced = false;
-    if (!encodeFrame(bytesProduced)) {
-      return false;
-    }
-  }
-
-  // Flush encoder
+bool EncHelper::finishEncoding() {
   if (!flushEncoder()) {
     return false;
   }
+
+  mBitsFile.close();
 
   // Write all computed reconstruction MD5s to the output path if provided
   if (mReconMd5FilePath.has_value()) {
@@ -369,10 +437,31 @@ bool EncHelper::encodeFile() {
     }
     std::lock_guard<std::mutex> lock(mReconMutex);
     for (const auto& md5 : mReconMd5s) {
-      md5File << md5 << " 0" << "\n";
+      md5File << md5 << " 0\n";
     }
     mReconMd5s.clear();
   }
 
   return true;
+}
+
+bool EncHelper::encodeFile() {
+  mReconMd5s.clear();
+  mEncodedFrames.clear();
+  mIsLast = false;
+  mPts = 0;
+  mForceIdr = false;
+
+  if (!encodeHeader()) {
+    return false;
+  }
+
+  while (readInputFrame()) {
+    bool bytesProduced = false;
+    if (!encodeFrame(bytesProduced)) {
+      return false;
+    }
+  }
+
+  return finishEncoding();
 }

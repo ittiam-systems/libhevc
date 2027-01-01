@@ -39,5 +39,20 @@ enum class Arch {
   x86_avx2,
 };
 
+enum class RcMode {
+  vbr = 2,
+  constQp = 3,
+  cbrNonLowDelay = 5,
+};
+
+enum class FrameType {
+  na,
+  i,
+  p,
+  b,
+  idr,
+  notCoded,
+};
+
 }  // namespace test
 }  // namespace libhevc

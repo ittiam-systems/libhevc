@@ -44,6 +44,8 @@ add_library(libhevc_test_common STATIC
   ${HEVC_ROOT}/tests/common/Md5Wrapper.cpp
   ${HEVC_ROOT}/tests/common/BitsFile.cpp
   ${HEVC_ROOT}/tests/common/RawFile.cpp
+  ${HEVC_ROOT}/tests/common/TestUtils.cpp
+  ${HEVC_ROOT}/tests/common/YuvSource.cpp
 )
 
 # Export include directories so other libraries/tests can find headers
