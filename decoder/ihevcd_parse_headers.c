@@ -2582,17 +2582,23 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
         WORD32 max_tile_cols = (wd + MIN_TILE_WD - 1) / MIN_TILE_WD;
         WORD32 max_tile_rows = (ht + MIN_TILE_HT - 1) / MIN_TILE_HT;
 
+        /* Number of tile columns and rows are stored in WORD8 */
+        max_tile_cols = MIN(max_tile_cols, SCHAR_MAX);
+        max_tile_rows = MIN(max_tile_rows, SCHAR_MAX);
+
         UEV_PARSE("num_tile_columns_minus1", value, ps_bitstrm);
+        if(value >= max_tile_cols)
+        {
+            return IHEVCD_INVALID_HEADER;
+        }
         ps_pps->i1_num_tile_columns = value + 1;
 
         UEV_PARSE("num_tile_rows_minus1", value, ps_bitstrm);
-        ps_pps->i1_num_tile_rows = value + 1;
-
-        if((ps_pps->i1_num_tile_columns < 1) ||
-                        (ps_pps->i1_num_tile_columns > max_tile_cols) ||
-                        (ps_pps->i1_num_tile_rows < 1) ||
-                        (ps_pps->i1_num_tile_rows > max_tile_rows))
+        if(value >= max_tile_rows)
+        {
             return IHEVCD_INVALID_HEADER;
+        }
+        ps_pps->i1_num_tile_rows = value + 1;
 
         BITS_PARSE("uniform_spacing_flag", value, ps_bitstrm, 1);
         ps_pps->i1_uniform_spacing_flag = value;
@@ -2801,6 +2807,10 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
         if(ps_pps->i1_transform_skip_enabled_flag)
         {
             UEV_PARSE("log2_max_transform_skip_block_size_minus2", value, ps_bitstrm);
+            if(value > (ps_sps->i1_log2_max_transform_block_size - 2))
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
             ps_pps->i1_log2_max_transform_skip_block_size_minus2 = value;
         }
 
@@ -2814,34 +2824,55 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
         if(ps_pps->i1_chroma_qp_offset_list_enabled_flag)
         {
             UEV_PARSE("diff_cu_chroma_qp_offset_depth", value, ps_bitstrm);
-            ps_pps->i4_diff_cu_chroma_qp_offset_depth = value;
-
-            UEV_PARSE("chroma_qp_offset_list_len_minus1", value, ps_bitstrm);
-            ps_pps->i4_chroma_qp_offset_list_len_minus1 = value;
-            if(ps_pps->i4_chroma_qp_offset_list_len_minus1 < 0
-                            || ps_pps->i4_chroma_qp_offset_list_len_minus1 > 5)
+            if(value > ps_sps->i1_log2_diff_max_min_coding_block_size)
             {
                 return IHEVCD_INVALID_PARAMETER;
             }
+            ps_pps->i4_diff_cu_chroma_qp_offset_depth = value;
+
+            UEV_PARSE("chroma_qp_offset_list_len_minus1", value, ps_bitstrm);
+            if(value > 5)
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
+            ps_pps->i4_chroma_qp_offset_list_len_minus1 = value;
 
             for(int i = 0; i <= ps_pps->i4_chroma_qp_offset_list_len_minus1; i++)
             {
                 // cb_qp_offset_list[i] (se-v)
-                SEV_PARSE("cb_qp_offset_list", value, ps_bitstrm);
-                ps_pps->i4_cb_qp_offset_list[i] = value;
+                SEV_PARSE("cb_qp_offset_list", i4_value, ps_bitstrm);
+                if(i4_value < -12 || i4_value > 12)
+                {
+                    return IHEVCD_INVALID_PARAMETER;
+                }
+                ps_pps->i4_cb_qp_offset_list[i] = i4_value;
 
                 // cr_qp_offset_list[i] (se-v)
-                SEV_PARSE("cr_qp_offset_list", value, ps_bitstrm);
-                ps_pps->i4_cr_qp_offset_list[i] = value;
+                SEV_PARSE("cr_qp_offset_list", i4_value, ps_bitstrm);
+                if(i4_value < -12 || i4_value > 12)
+                {
+                    return IHEVCD_INVALID_PARAMETER;
+                }
+                ps_pps->i4_cr_qp_offset_list[i] = i4_value;
             }
         }
 
+        // main-rext 8-bit profiles require log2_sao_offset_scale_luma and
+        // log2_sao_offset_scale_chroma to be off
         // log2_sao_offset_scale_luma (ue-v)
         UEV_PARSE("log2_sao_ofst_scale_luma", value, ps_bitstrm);
+        if(value)
+        {
+            return IHEVCD_INVALID_PARAMETER;
+        }
         ps_pps->i1_log2_sao_ofst_scale_luma = value;
 
         // log2_sao_offset_scale_chroma (ue-v)
         UEV_PARSE("log2_sao_ofst_scale_chroma", value, ps_bitstrm);
+        if(value)
+        {
+            return IHEVCD_INVALID_PARAMETER;
+        }
         ps_pps->i1_log2_sao_ofst_scale_chroma = value;
     }
 
@@ -2856,12 +2887,6 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
         {
             return IHEVCD_INVALID_PARAMETER;
         }
-    }
-    if(ps_pps->i1_log2_sao_ofst_scale_luma
-                   || ps_pps->i1_log2_sao_ofst_scale_chroma)
-    {
-        // main-rext 8-bit profiles require these fields to be off
-        return IHEVCD_INVALID_PARAMETER;
     }
 
     if(ps_pps->i1_pps_3d_extension_flag || ps_pps->i1_pps_scc_extension_flag)
