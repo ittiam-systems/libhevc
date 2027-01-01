@@ -685,26 +685,26 @@ void ihevcd_deblk_ctb(deblk_ctxt_t *ps_deblk,
                         {
                             pf_deblk_chroma_vert(pu1_src,
                                                  chroma_strd,
-                                                 qp_q,
                                                  qp_p,
+                                                 qp_q,
                                                  ps_pps->i1_pic_cr_qp_offset,
                                                  ps_pps->i1_pic_cb_qp_offset,
                                                  i1_tc_offset_div2,
-                                                 filter_q,
                                                  filter_p,
+                                                 filter_q,
                                                  ps_sps->i1_chroma_format_idc);
                         }
                         else
                         {
                             pf_hbd_deblk_chroma_vert((UWORD16 *)pu1_src,
                                                      chroma_strd,
-                                                     qp_q,
                                                      qp_p,
+                                                     qp_q,
                                                      ps_pps->i1_pic_cr_qp_offset,
                                                      ps_pps->i1_pic_cb_qp_offset,
                                                      i1_tc_offset_div2,
-                                                     filter_q,
                                                      filter_p,
+                                                     filter_q,
                                                      u1_bit_depth_chroma,
                                                      ps_sps->i1_chroma_format_idc);
                         }
@@ -890,26 +890,26 @@ void ihevcd_deblk_ctb(deblk_ctxt_t *ps_deblk,
                         {
                             pf_deblk_chroma_horz(pu1_src,
                                                  chroma_strd,
-                                                 qp_q,
                                                  qp_p,
+                                                 qp_q,
                                                  ps_pps->i1_pic_cr_qp_offset,
                                                  ps_pps->i1_pic_cb_qp_offset,
                                                  i1_tc_offset_div2,
-                                                 filter_q,
                                                  filter_p,
+                                                 filter_q,
                                                  ps_sps->i1_chroma_format_idc);
                         }
                         else
                         {
                             pf_hbd_deblk_chroma_horz((UWORD16 *)pu1_src,
                                                      chroma_strd,
-                                                     qp_q,
                                                      qp_p,
+                                                     qp_q,
                                                      ps_pps->i1_pic_cr_qp_offset,
                                                      ps_pps->i1_pic_cb_qp_offset,
                                                      i1_tc_offset_div2,
-                                                     filter_q,
                                                      filter_p,
+                                                     filter_q,
                                                      u1_bit_depth_chroma,
                                                      ps_sps->i1_chroma_format_idc);
                         }
