@@ -24,16 +24,25 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "BitsBuf.h"
 #include "BitsFile.h"
 #include "RawBuf.h"
-#include "RawFile.h"
 #include "TestEnums.h"
+#include "YuvSource.h"
 
 class EncHelper {
  public:
+  struct FrameInfo {
+    bool outputPresent = false;
+    size_t outputBytes = 0;
+    bool isKeyFrame = false;
+    uint64_t pts = 0;
+    int64_t dts = 0;
+  };
+
   class Builder {
    public:
     Builder() = default;
@@ -60,6 +69,10 @@ class EncHelper {
       mBitrate = bitrate;
       return *this;
     }
+    Builder& setPeakBitrate(size_t peakBitrate) {
+      mPeakBitrate = peakBitrate;
+      return *this;
+    }
     Builder& setFrameRate(size_t num, size_t denom) {
       mFrameRateNum = num;
       mFrameRateDenom = denom;
@@ -68,9 +81,23 @@ class EncHelper {
     Builder& setRcMode(size_t rcMode) {
       mRcMode = rcMode;
       return *this;
-    }  // Rate control mode: VBR, CQP, or CBR
+    }  // Rate control mode: VBR (2), CQP (3), or CBR (5)
+    Builder& setRcMode(libhevc::test::RcMode rcMode) {
+      mRcMode = static_cast<size_t>(rcMode);
+      return *this;
+    }
+    Builder& setVbvParams(size_t maxVbvBufSize, size_t initVbvFullness = 0) {
+      mVbvBufSize = maxVbvBufSize;
+      mInitVbvFullness = initVbvFullness;
+      return *this;
+    }
     Builder& setFrameQp(size_t qp) {
       mFrameQp = qp;
+      return *this;
+    }
+    Builder& setQpRange(size_t minQp, size_t maxQp) {
+      mMinQp = minQp;
+      mMaxQp = maxQp;
       return *this;
     }
 
@@ -92,9 +119,15 @@ class EncHelper {
       return *this;
     }
 
-    // File I/O Parameters
+    // File & Source I/O Parameters
     Builder& setInputFilePath(const std::string& path) {
       mInputFilePath = path;
+      mYuvSource.reset();
+      return *this;
+    }
+    Builder& setYuvSource(std::shared_ptr<libhevc::test::YuvSource> source) {
+      mYuvSource = std::move(source);
+      mInputFilePath.reset();
       return *this;
     }
     Builder& setOutFilePath(const std::string& path) {
@@ -116,10 +149,15 @@ class EncHelper {
     size_t mWidth = 0;
     size_t mHeight = 0;
     size_t mBitrate = 1000000;
+    size_t mPeakBitrate = 0;
     size_t mFrameRateNum = 30;
     size_t mFrameRateDenom = 1;
     size_t mRcMode = 2;
+    size_t mVbvBufSize = 0;
+    size_t mInitVbvFullness = 0;
     size_t mFrameQp = 32;
+    size_t mMinQp = 1;
+    size_t mMaxQp = 51;
     size_t mQualityPreset = 3;
     size_t mMaxClosedGop = 30;
     size_t mMinClosedGop = 1;
@@ -128,6 +166,7 @@ class EncHelper {
     size_t mTier = 0;
 
     std::optional<std::string> mInputFilePath;
+    std::shared_ptr<libhevc::test::YuvSource> mYuvSource;
     std::optional<std::string> mOutFilePath;
     std::optional<std::string> mReconMd5FilePath;
     friend class EncHelper;
@@ -141,9 +180,21 @@ class EncHelper {
   bool encodeFile();
 
   // Low-level frame encoding
+  bool encodeHeader();
+  bool readInputFrame();
   bool encodeFrame(bool& bytesProduced, bool noInput = false);
+  bool encodeFrame(FrameInfo& frameInfo, bool noInput = false);
   bool flushEncoder();
+  bool finishEncoding();
   void deinitEncoder();
+
+  // Dynamic controls (applied on the next encodeFrame() call)
+  void setBitrate(size_t bitrate, size_t peakBitrate = 0);
+  void requestKeyFrame();
+
+  // Encoded frame statistics collected across encodeFrame() calls
+  const std::vector<FrameInfo>& encodedFrames() const { return mEncodedFrames; }
+  bool isLast() const { return mIsLast; }
 
   // Thread-safe callbacks for reconstruction frames
   void addReconMd5(const std::string& md5);
@@ -154,16 +205,25 @@ class EncHelper {
   bool initEncoder();
 
   void* mCodec = nullptr;  // Opaque pointer to internal ihevce_codec_t
+  bool mIsLast = false;
+  uint64_t mPts = 0;
+  bool mForceIdr = false;
+
   libhevc::test::Format mFormat = libhevc::test::Format::yuv420p;
   size_t mCores = 1;
   libhevc::test::Arch mArch = libhevc::test::Arch::defaultArch;
   size_t mWidth = 0;
   size_t mHeight = 0;
   size_t mBitrate = 1000000;
+  size_t mPeakBitrate = 0;
   size_t mFrameRateNum = 30;
   size_t mFrameRateDenom = 1;
   size_t mRcMode = 2;
+  size_t mVbvBufSize = 0;
+  size_t mInitVbvFullness = 0;
   size_t mFrameQp = 32;
+  size_t mMinQp = 1;
+  size_t mMaxQp = 51;
   size_t mQualityPreset = 3;
   size_t mMaxClosedGop = 30;
   size_t mMinClosedGop = 1;
@@ -177,8 +237,9 @@ class EncHelper {
 
   std::mutex mReconMutex;
   std::vector<std::string> mReconMd5s;
+  std::vector<FrameInfo> mEncodedFrames;
 
-  RawFile mRawFile;
+  std::shared_ptr<libhevc::test::YuvSource> mYuvSource;
   BitsFile mBitsFile;
 
   RawBuf mInputBuf;

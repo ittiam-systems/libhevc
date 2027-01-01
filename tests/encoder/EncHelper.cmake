@@ -39,7 +39,8 @@ target_link_libraries(libhevc_enc_helper PUBLIC
 libhevc_add_executable(
   hevc_enc_tests
   libhevc_enc_helper
-  SOURCES ${HEVC_ROOT}/tests/encoder/EncTests.cpp
+  SOURCES ${HEVC_ROOT}/tests/encoder/EncTestUtils.cpp
+          ${HEVC_ROOT}/tests/encoder/EncTests.cpp
   LIBS libhevc_dec_helper GTest::gtest_main
 )
 target_compile_definitions(hevc_enc_tests PRIVATE "PROJECT_DIR=\"${HEVC_ROOT}\"")

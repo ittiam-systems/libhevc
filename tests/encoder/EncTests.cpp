@@ -18,17 +18,17 @@
 
 #include <gtest/gtest.h>
 
-#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
-#include "DecHelper.h"
 #include "EncHelper.h"
-#include "Md5Wrapper.h"
-#include "TestCommon.h"
+#include "EncTestUtils.h"
+#include "TestEnums.h"
+#include "TestUtils.h"
 
 namespace libhevc {
 namespace test {
@@ -44,17 +44,6 @@ void PrintTo(const EncodeStreamConfig& config, ::std::ostream* os) {
   *os << config.filename;
 }
 
-// Class EncodeTestParams is no longer needed since we use std::tuple with
-// Combine
-
-// Helper to resolve absolute file path for test assets
-static std::string getFullPath(const std::string& filename) {
-  if (const char* envPath = std::getenv("HEVC_TEST_DIR")) {
-    return std::string(envPath) + "/" + filename;
-  }
-  return filename;
-}
-
 class EncTestFixture
     : public ::testing::TestWithParam<std::tuple<EncodeStreamConfig, size_t>> {
  protected:
@@ -66,23 +55,20 @@ TEST_P(EncTestFixture, EncodeVerify) {
   auto [config, cores] = GetParam();
 
   std::string inputPath = getFullPath(config.filename);
-  std::string outBitstreamPath = ::testing::TempDir() + "temp_output.hevc";
-  std::string reconMd5Path = ::testing::TempDir() + "temp_recon_md5.txt";
+  std::string suffix = "_c" + std::to_string(cores);
+  ScopedTempFile outBitstream("temp_output" + suffix, ".hevc");
+  ScopedTempFile reconMd5("temp_recon_md5" + suffix, ".txt");
 
-  // Check if input YUV file exists. If not, generate synthetic YUV file!
   std::ifstream f(inputPath);
   if (!f.good()) {
     GTEST_FAIL() << "Input file not found: " << inputPath;
   }
   f.close();
 
-  // Clean up any stale outputs
-  std::remove(outBitstreamPath.c_str());
-
   auto encBuilder = EncHelper::Builder()
                         .setInputFilePath(inputPath)
-                        .setOutFilePath(outBitstreamPath)
-                        .setOutputReconMd5Path(reconMd5Path)
+                        .setOutFilePath(outBitstream.path())
+                        .setOutputReconMd5Path(reconMd5.path())
                         .setFormat(config.format)
                         .setResolution(config.width, config.height)
                         .setFrameRate(30000, 1000)
@@ -94,18 +80,8 @@ TEST_P(EncTestFixture, EncodeVerify) {
   EXPECT_TRUE(helper->encodeFile())
       << "Encoding failed for input: " << inputPath;
 
-  auto decBuilder = DecHelper::Builder()
-                        .setInputFilePath(outBitstreamPath)
-                        .setRefMd5Path(reconMd5Path)
-                        .setFormat(libhevc::test::Format::yuv420sp_uv)
-                        .setCores(cores);
-  std::unique_ptr<DecHelper> decHelper = decBuilder.build();
-  ASSERT_NE(decHelper, nullptr)
-      << "Failed to build DecHelper for input: " << outBitstreamPath;
-  EXPECT_TRUE(decHelper->decodeFile())
-      << "Decoding failed for input: " << outBitstreamPath;
-  // Clean up temporary outputs
-  // std::remove(outBitstreamPath.c_str());
+  verifyBitstreamDecodesMatchingRecon(outBitstream.path(), reconMd5.path(),
+                                      cores);
 }
 
 static const std::vector<EncodeStreamConfig> kEncodeStreams = {
