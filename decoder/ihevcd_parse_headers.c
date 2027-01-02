@@ -519,6 +519,10 @@ IHEVCD_ERROR_T ihevcd_short_term_ref_pic_set(bitstrm_t *ps_bitstrm,
                                 ((i < ps_stref_picset_ref->i1_num_delta_pocs) ?
                                 ps_stref_picset_ref->ai2_delta_poc[i] :
                                 0);
+                if((delta_poc < INT16_MIN) || (delta_poc > INT16_MAX))
+                {
+                    return IHEVCD_INVALID_PARAMETER;
+                }
 
                 ps_stref_picset->ai2_delta_poc[num_pics] = delta_poc;
 
@@ -606,6 +610,10 @@ IHEVCD_ERROR_T ihevcd_short_term_ref_pic_set(bitstrm_t *ps_bitstrm,
                 return IHEVCD_INVALID_PARAMETER;
             }
             poc = prev_poc - ((WORD32)(value + 1));
+            if(poc < INT16_MIN)
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
             prev_poc = poc;
             ps_stref_picset->ai2_delta_poc[i] = poc;
 
@@ -624,6 +632,10 @@ IHEVCD_ERROR_T ihevcd_short_term_ref_pic_set(bitstrm_t *ps_bitstrm,
                 return IHEVCD_INVALID_PARAMETER;
             }
             poc = prev_poc + (value + 1);
+            if(poc > INT16_MAX)
+            {
+                return IHEVCD_INVALID_PARAMETER;
+            }
             prev_poc = poc;
             ps_stref_picset->ai2_delta_poc[i] = poc;
 
@@ -1925,7 +1937,13 @@ IHEVCD_ERROR_T ihevcd_parse_sps(codec_t *ps_codec)
         ps_sps->i1_sps_scaling_list_data_present_flag = value;
 
         if(ps_sps->i1_sps_scaling_list_data_present_flag)
-            ihevcd_scaling_list_data(ps_codec, ps_sps->pi2_scaling_mat, ps_sps->i1_chroma_format_idc);
+        {
+            ret = ihevcd_scaling_list_data(ps_codec, ps_sps->pi2_scaling_mat, ps_sps->i1_chroma_format_idc);
+            if(ret != (IHEVCD_ERROR_T)IHEVCD_SUCCESS)
+            {
+                return ret;
+            }
+        }
     }
     else
     {
@@ -2756,7 +2774,11 @@ IHEVCD_ERROR_T ihevcd_parse_pps(codec_t *ps_codec)
     if(ps_pps->i1_pps_scaling_list_data_present_flag)
     {
         COPY_DEFAULT_SCALING_LIST(ps_pps->pi2_scaling_mat);
-        ihevcd_scaling_list_data(ps_codec, ps_pps->pi2_scaling_mat, ps_sps->i1_chroma_format_idc);
+        ret = ihevcd_scaling_list_data(ps_codec, ps_pps->pi2_scaling_mat, ps_sps->i1_chroma_format_idc);
+        if(ret != (IHEVCD_ERROR_T)IHEVCD_SUCCESS)
+        {
+            return ret;
+        }
     }
 
     BITS_PARSE("lists_modification_present_flag", value, ps_bitstrm, 1);
